@@ -14752,5 +14752,11 @@
     "group": "Ev məhsulları",
     "name": "Yerüstü və masaüstü çıraqlar",
     "rate": 6.24
+  },
+  {
+    "vertical": "Consumer electronics",
+    "group": "Kompüter aksesuarları",
+    "name": "Mouse",
+    "rate": 12
   }
 ]
