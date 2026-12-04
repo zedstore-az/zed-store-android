@@ -1846,3 +1846,62 @@ button.primary,.primary{min-height:42px}
 :root[data-theme="dark"] .order-status-tabs button{border-color:#34445a;background:#202b3b;color:#bdcce0}
 :root[data-theme="dark"] .order-status-tabs button.active{border-color:rgba(135,121,255,.45);background:rgba(116,98,213,.2);color:#b8aaff}
 @media(max-width:650px){.order-status-tabs{gap:8px;padding-bottom:7px;margin-bottom:8px}.order-status-tabs button{min-height:44px;padding:8px 15px;border-radius:15px;font-size:14px}}
+
+/* ZED STORE — compact premium order cards */
+.orders-panel .record-card-list{gap:8px}
+.orders-panel .record-card{border-radius:12px;box-shadow:0 3px 12px rgba(5,18,38,.12)}
+.orders-panel .record-card-media{width:94px;padding:6px}
+.orders-panel .record-card-media>img,.orders-panel .record-card-placeholder{height:100px;min-height:100px;max-height:100px}
+.orders-panel .record-card-body{padding:8px 10px}
+.orders-panel .record-card-heading h3{font-size:12px;line-height:1.2}
+.orders-panel .record-card-products{padding:5px 0;margin-top:4px;gap:4px}
+.orders-panel .record-card-product-entry{padding:7px 8px;border-radius:9px}
+.orders-panel .record-card-product-line{font-size:10px;line-height:1.25}
+.orders-panel .order-item-profit{gap:3px 10px;margin-top:3px}
+.orders-panel .order-item-profit>span{font-size:8px;line-height:1.25}
+.orders-panel .order-product-link{min-height:24px!important;margin-top:4px;padding:3px 7px!important}
+.orders-panel .order-total-summary{margin:6px 0!important}
+.orders-panel .order-total-summary>div{padding:6px 8px!important}
+.orders-panel .order-total-summary small{font-size:8px;line-height:1.2}
+.orders-panel .order-total-summary b{font-size:12px;line-height:1.2}
+.orders-panel .record-card-details{gap:6px 9px;padding-top:6px;margin-top:6px}
+.orders-panel .record-card-details>div{gap:2px}
+.orders-panel .record-card-details small{font-size:7.5px}
+.orders-panel .record-card-details b{font-size:9px;line-height:1.25}
+.orders-panel .record-card-actions{gap:6px;padding-top:6px;margin-top:6px}
+.orders-panel .record-card-actions .outline,.orders-panel .record-card-actions .primary{min-height:27px;padding:4px 8px;font-size:9px}
+@media(max-width:760px){
+ .orders-panel{padding:4px!important}
+ .orders-panel .record-card{grid-template-columns:70px minmax(0,1fr);border-radius:10px}
+ .orders-panel .record-card-media{width:70px;padding:4px;align-content:start}
+ .orders-panel .record-card-media>img,.orders-panel .record-card-placeholder{height:76px;min-height:76px;max-height:76px}
+ .orders-panel .record-card-status{left:3px;right:3px;bottom:4px;padding:3px;font-size:7px;line-height:1.1}
+ .orders-panel .record-card-body{padding:7px}
+ .orders-panel .record-card-heading h3{font-size:11px}
+ .orders-panel .record-card-payment{padding:4px 6px;font-size:7px}
+ .orders-panel .record-card-products{padding:4px 0;margin-top:3px}
+ .orders-panel .record-card-product-entry{padding:6px}
+ .orders-panel .record-card-product-line{font-size:9px}
+ .orders-panel .order-item-profit{gap:3px 7px}
+ .orders-panel .order-item-profit>span{font-size:7.5px}
+ .orders-panel .order-total-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important;margin:5px 0!important}
+ .orders-panel .order-total-summary:before{padding:5px 8px 3px;font-size:7px}
+ .orders-panel .order-total-summary>div{padding:5px 7px!important;gap:3px!important}
+ .orders-panel .order-total-summary small{font-size:7px;line-height:1.15}
+ .orders-panel .order-total-summary b{font-size:11px}
+ .orders-panel .record-card-details{gap:5px 7px;padding-top:5px;margin-top:5px}
+ .orders-panel .record-card-details small{font-size:7px}
+ .orders-panel .record-card-details b{font-size:8px;line-height:1.2}
+ .orders-panel .record-card-actions{gap:5px;padding-top:5px;margin-top:5px}
+ .orders-panel .record-card-actions .outline,.orders-panel .record-card-actions .primary{min-height:25px;padding:4px 7px;font-size:8px}
+ .orders-panel .record-status-control{min-width:100%;gap:2px}
+ .orders-panel .record-status-control select{min-height:26px;font-size:9px}
+}
+@media(max-width:390px){
+ .orders-panel .record-card{grid-template-columns:62px minmax(0,1fr)}
+ .orders-panel .record-card-media{width:62px}
+ .orders-panel .record-card-media>img,.orders-panel .record-card-placeholder{height:68px;min-height:68px;max-height:68px}
+ .orders-panel .record-card-body{padding:6px}
+ .orders-panel .record-card-payment{font-size:6.5px}
+ .orders-panel .order-total-summary b{font-size:10px}
+}
