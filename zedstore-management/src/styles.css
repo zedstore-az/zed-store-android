@@ -1905,3 +1905,108 @@ button.primary,.primary{min-height:42px}
  .orders-panel .record-card-payment{font-size:6.5px}
  .orders-panel .order-total-summary b{font-size:10px}
 }
+
+
+/* Mobile button layout repair — prevent controls from colliding on narrow screens */
+@media screen and (max-width:760px){
+  .body,.body *{min-width:0}
+  .body button,.body .primary,.body .outline,.body a.button{
+    max-width:100%;
+    box-sizing:border-box;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    line-height:1.25;
+  }
+  .body .toolbar,.body .intro{
+    width:100%;
+    min-width:0;
+  }
+  .body .toolbar .tools,
+  .body .toolbar .actions,
+  .body .intro .actions,
+  .body .stock-toolbar-actions,
+  .body .store-registration-actions,
+  .body .cancel-filter-actions,
+  .body .cancel-form-actions,
+  .body .record-card-actions,
+  .body .stock-card-actions{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:stretch;
+    justify-content:flex-start;
+    gap:8px;
+    width:100%;
+    min-width:0;
+  }
+  .body .toolbar .tools>*,
+  .body .toolbar .actions>*,
+  .body .intro .actions>*,
+  .body .stock-toolbar-actions>*,
+  .body .store-registration-actions>*,
+  .body .cancel-filter-actions>*,
+  .body .cancel-form-actions>*,
+  .body .record-card-actions>*,
+  .body .stock-card-actions>*{
+    flex:1 1 calc(50% - 8px);
+    min-width:0;
+    max-width:100%;
+  }
+  .body .record-card-actions button,
+  .body .stock-card-actions button,
+  .body .store-registration-actions button,
+  .body .cancel-filter-actions button,
+  .body .cancel-form-actions button{
+    min-height:36px;
+    padding:7px 9px;
+    font-size:11px;
+  }
+  .body .topright{
+    min-width:0;
+    max-width:100%;
+    flex-wrap:wrap;
+  }
+  .body .topright button{flex:0 0 auto;white-space:nowrap}
+  .body .order-status-tabs{
+    display:flex;
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    max-width:100%;
+  }
+  .body .order-status-tabs button{flex:0 0 auto;white-space:nowrap}
+  .body .orders-panel .record-card-actions{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    align-items:stretch;
+  }
+  .body .orders-panel .record-card-actions>*{
+    width:100%;
+    min-width:0;
+    max-width:100%;
+  }
+  .body .orders-panel .record-card-actions .outline,
+  .body .orders-panel .record-card-actions .primary{
+    min-height:34px;
+    padding:6px 7px;
+    font-size:10px;
+    white-space:normal;
+  }
+}
+@media screen and (max-width:390px){
+  .body .toolbar .tools,
+  .body .stock-toolbar-actions,
+  .body .store-registration-actions,
+  .body .cancel-filter-actions,
+  .body .cancel-form-actions,
+  .body .record-card-actions,
+  .body .stock-card-actions{gap:6px}
+  .body .toolbar .tools>*,
+  .body .stock-toolbar-actions>*,
+  .body .store-registration-actions>*,
+  .body .cancel-filter-actions>*,
+  .body .cancel-form-actions>*,
+  .body .record-card-actions>*,
+  .body .stock-card-actions>*{flex-basis:100%}
+  .body .orders-panel .record-card-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .body .orders-panel .record-card-actions .outline,
+  .body .orders-panel .record-card-actions .primary{font-size:9px;padding:6px 5px}
+}
