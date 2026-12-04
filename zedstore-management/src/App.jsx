@@ -238,7 +238,7 @@ function playPremiumSmsChime(ctx){
 }
 function App(){
  const [user,U]=useState(null),[isAdmin,setIsAdmin]=useState(false),[storeRegistrations,setStoreRegistrations]=useState([]),[recoveryRequested,SetRecoveryRequested]=useState(false),[ready,R]=useState(false),[splashDone,SD]=useState(false),[tab,T]=useState(()=>tabFromPath(window.location.pathname)),[mobile,M]=useState(false),[expandedGroups,EG]=useState({'İCMAL':true,'SATIŞ VƏ SİFARİŞ':true,'ANBAR VƏ TƏCHİZAT':true,'MALİYYƏ VƏ HESABAT':true,'ANALİTİKA':true,'SİSTEM VƏ TƏHLÜKƏSİZLİK':true}),[data,D]=useState({products:[],orders:[],sales:[],cancel:[],settings:null,notifications:[],activity:[],returns:[],stockMovements:[],financeEntries:[],purchases:[],suppliers:[],loginEvents:[],birmarket:[]}),[toast,Q]=useState(''),[busy,B]=useState(false);
- const [theme,setTheme]=useState(()=>localStorage.getItem('zed_store_theme')==='dark'?'dark':'light');
+ const [theme,setTheme]=useState(()=>localStorage.getItem('zed_store_theme')||'dark');
  const smsSeenIds=useRef(null),smsAudioContext=useRef(null);
  const lastAutoRefreshAt=useRef(0);
  const recoveryFlowRef=useRef(false);
