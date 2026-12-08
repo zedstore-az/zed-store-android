@@ -72,14 +72,21 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       return score;
     };
     const ranked=allProducts.map(p=>({p,score:scoreProduct(p)})).filter(x=>x.score>0).sort((x,y)=>y.score-x.score);
+    const exactProducts=allProducts.filter(p=>{
+      const name=norm(p.name),sku=norm(p.sku);
+      return (name.length>5&&q.includes(name))||(sku.length>3&&q.includes(sku));
+    });
+    // A generic product/category word (e.g. "ətir"/"ətirləri") must select
+    // every product in the matching category, not only products whose names
+    // happen to contain that word.
+    const categoryHits=allProducts.filter(p=>
+      queryWords.some(w=>norm(p.category).split(' ').some(t=>tokenMatch(t,w)))
+    );
     const bestScore=ranked[0]?.score||0;
-    let candidates=bestScore?ranked.filter(x=>x.score>=Math.max(5,bestScore-8)).map(x=>x.p):allProducts;
-    const hasProductIntent=bestScore>0;
-    let categoryHits=[];
-    if(!hasProductIntent&&queryWords.length){
-      categoryHits=allProducts.filter(p=>queryWords.some(w=>norm(p.category).split(' ').some(t=>t===w)||norm(p.category).includes(w)));
-      if(categoryHits.length)candidates=categoryHits;
-    }
+    const hasProductIntent=exactProducts.length>0||categoryHits.length>0||bestScore>0;
+    let candidates=exactProducts.length?exactProducts:
+      categoryHits.length?categoryHits:
+      bestScore?ranked.filter(x=>x.score>=Math.max(5,bestScore-8)).map(x=>x.p):allProducts;
     const rows=paidSales.filter(s=>{
       const d=dateKey(s.sold_at||s.paid_at);if(period.fromKey&&(!d||d<period.fromKey||d>=period.toKey))return false;
       // A general request for the sold-products list must aggregate the sales ledger itself.
