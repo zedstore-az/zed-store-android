@@ -77,6 +77,12 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     const effectiveRaw=[raw,inheritedProducts,inheritedChannel].filter(Boolean).join(' ');
     const q=norm(effectiveRaw);
     const period=parsePeriod(norm(periodPrompt),periodPrompt);
+    const samePeriod=priorContext?.periodFromKey===period.fromKey&&priorContext?.periodToKey===period.toKey;
+    const previousPeriod=samePeriod
+      ? (priorContext?.previousPeriod||null)
+      : (priorContext?.periodFromKey&&priorContext?.periodToKey
+          ? {fromKey:priorContext.periodFromKey,toKey:priorContext.periodToKey,label:priorContext.periodLabel||'Əvvəlki dövr'}
+          : (priorContext?.previousPeriod||null));
     const allProducts=inventory.filter(Boolean);
     const stopWords=new Set(['bu','bir','ne','qeder','nece','dene','eded','satilib','satilan','satis','satishi','satisi','mehsul','mehsulu','mehsullar','mehsullari','kateqoriya','butun','hamisi','indiyə','indiyedek','qeder','indiyəqeder','buay','kecen','ay','ayinda','ayin','il','tarix','tarixde','hesabat','menfeet','maya','siyahi','siyahisi','goster','son','en','cox','az','daha','var','mi','mu','dur','dir','nece','hansi','hansilar','analiz','et','edin','etmisem','satmisam','almişam','almisam','yanvar','fevral','mart','aprel','may','iyun','iyul','avqust','avgust','sentyabr','oktyabr','noyabr','dekabr','nağd','nagd','birmarket','umumi','yekun','mebleg','qazanc']);
     const queryWords=q.split(' ').filter(w=>w.length>2&&!stopWords.has(w));
@@ -166,10 +172,36 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     }
     const list=[...grouped.values()].sort((a,b)=>b.quantity-a.quantity);
     const totals=list.reduce((a,r)=>({quantity:a.quantity+r.quantity,cost:cents(a.cost+r.cost),gross:cents(a.gross+r.gross),payout:cents(a.payout+r.payout),profit:cents(a.profit+r.profit)}),{quantity:0,cost:0,gross:0,payout:0,profit:0});
+    const isComparison=/muqayise|muqayisə|hansi ay|hansı ay|ferq|fərq|daha cox qazandir|daha çox qazandır|hansinda cox|hansında çox/.test(q);
+    const summarizePeriod=(fromKey,toKey)=>{
+      const matching=paidSales.filter(s=>{
+        if(effectiveChannel==='cash'&&s.sale_channel!=='cash')return false;
+        if(effectiveChannel==='birmarket'&&s.sale_channel==='cash')return false;
+        const d=dateKey(s.sold_at||s.paid_at);
+        if(fromKey&&(!d||d<fromKey))return false;
+        if(toKey&&(!d||d>=toKey))return false;
+        if(!hasProductIntent&&!categoryHits.length)return true;
+        return candidates.some(p=>String(p.id)===String(s.product_id)||norm(p.name)===norm(s.product_name));
+      });
+      const total={quantity:0,cost:0,gross:0,profit:0};
+      for(const s of matching){
+        const qty=Number(s.quantity),unitCost=Number(s.unit_cost);
+        const received=Number(s.sale_channel==='cash'?s.customer_sale_price:s.transferred_amount);
+        if(!hasNumber(s.quantity)||qty<=0||!hasNumber(s.unit_cost)||!hasNumber(s.sale_channel==='cash'?s.customer_sale_price:s.transferred_amount))continue;
+        total.quantity+=qty;
+        total.cost=cents(total.cost+unitCost*qty);
+        total.gross=cents(total.gross+received*qty);
+        total.profit=cents(total.profit+(received-unitCost)*qty);
+      }
+      return total;
+    };
+    const comparison=isComparison&&previousPeriod&&period.fromKey&&period.toKey
+      ? {previous:{label:previousPeriod.label,...summarizePeriod(previousPeriod.fromKey,previousPeriod.toKey)},current:{label:period.label,...summarizePeriod(period.fromKey,period.toKey)}}
+      : null;
     const intent=/stok|anbar|qalig/.test(q)&&!/sat|satis|satilib|satilan/.test(q);
     if(intent){
       const stock=candidates.map(p=>({name:p.name,category:p.category||'—',quantity:moneyNumber(p.stock_qty),cost:moneyNumber(p.cost_price),value:moneyNumber(p.stock_qty)*moneyNumber(p.cost_price)})).sort((a,b)=>b.quantity-a.quantity);
-      return {kind:'stock',period:period.label,rows:stock,allRows:stock,totals:{quantity:stock.reduce((n,x)=>n+x.quantity,0),cost:stock.reduce((n,x)=>n+x.value,0)},text:stock.length?'Anbar məlumatları hazırdır.':'Uyğun məhsul tapılmadı.',context:{periodLabel:period.label,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
+      return {kind:'stock',period:period.label,rows:stock,allRows:stock,totals:{quantity:stock.reduce((n,x)=>n+x.quantity,0),cost:stock.reduce((n,x)=>n+x.value,0)},text:stock.length?'Anbar məlumatları hazırdır.':'Uyğun məhsul tapılmadı.',context:{periodLabel:period.label,periodFromKey:period.fromKey,periodToKey:period.toKey,previousPeriod,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
     }
     const topMatch=q.match(/(?:ilk|top)\s*(\d+)/);
     const limit=topMatch?Math.max(1,Math.min(100,Number(topMatch[1]))):(/en cox satilan|cox satilan/.test(q)?10:null);
@@ -181,10 +213,13 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     const qualityNote=dataQuality.incompleteRecords
       ? ` ${dataQuality.incompleteRecords} ödənişli satış qeydində maya və ya daxilolma məlumatı natamamdır; həmin qeydlər maliyyə cəmlərinə daxil edilməyib.`
       : '';
+    const comparisonText=comparison
+      ? `\n\nDövr müqayisəsi: ${comparison.previous.label} — ${money(comparison.previous.profit)} mənfəət; ${comparison.current.label} — ${money(comparison.current.profit)} mənfəət. Fərq: ${money(Math.abs(comparison.current.profit-comparison.previous.profit))}. ${comparison.current.profit>comparison.previous.profit?'Cari dövr daha çox mənfəət gətirib.':comparison.current.profit<comparison.previous.profit?'Əvvəlki dövr daha çox mənfəət gətirib.':'Hər iki dövrün mənfəəti eynidir.'}`
+      : '';
     const summary=list.length
-      ? `\n\nNəticə: ${totals.quantity} ədəd məhsul, ${money(totals.gross)} faktiki daxilolma, ${money(totals.cost)} maya və ${money(totals.profit)} mənfəət.${qualityNote}`
+      ? `\n\nNəticə: ${totals.quantity} ədəd məhsul, ${money(totals.gross)} faktiki daxilolma, ${money(totals.cost)} maya və ${money(totals.profit)} mənfəət.${qualityNote}${comparisonText}`
       : '\n\nBu dövr və seçim üzrə ödənişi təsdiqlənmiş satış tapılmadı.';
-    return {kind:'sales',period:period.label,rows:visibleList,allRows:sortedList,totals,dataQuality,channelLabel:sourceLabel,text:(list.length?'Satış analizi hazırdır.':'Uyğun satış tapılmadı.')+summary,limit,sortMode,context:{periodLabel:period.label,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
+    return {kind:'sales',period:period.label,rows:visibleList,allRows:sortedList,totals,dataQuality,comparison,channelLabel:sourceLabel,text:(list.length?'Satış analizi hazırdır.':'Uyğun satış tapılmadı.')+summary,limit,sortMode,context:{periodLabel:period.label,periodFromKey:period.fromKey,periodToKey:period.toKey,previousPeriod,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
   }
 
   function send(event){
