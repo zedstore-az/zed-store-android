@@ -33,23 +33,24 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
   function buildAnswer(raw){
     const q=norm(raw);
     const period=parsePeriod(q);
-    let candidates=inventory.filter(p=>p.is_active!==false);
-    const categoryTerms=[
-      {terms:['etir','parfum','perfume','fragrance'],test:p=>/etir|parfum/i.test(String(p.category||'')+' '+String(p.name||''))},
-      {terms:['qulaqliq','qulaqliqlar','headphone','earbud'],test:p=>/qulaqliq|qarnitura|headphone|earbud/i.test(String(p.category||'')+' '+String(p.name||''))},
-    ];
-    const category=categoryTerms.find(c=>c.terms.some(t=>q.includes(norm(t))));
-    const named=candidates.filter(p=>{const n=norm(p.name),sku=norm(p.sku);return (n.length>2&&q.includes(n))||(sku.length>2&&q.includes(sku));});
-    if(named.length)candidates=named;
-    else if(category)candidates=candidates.filter(category.test);
-    else {
-      const categoryMatch=candidates.filter(p=>{const c=norm(p.category);return c.length>2&&q.includes(c);});
-      if(categoryMatch.length)candidates=categoryMatch;
-      else if(!/butun|hamisi|mehsul|satilan|satis|dovr|ay|il|tarix|hesabat|menfeet|maya|siyahi|ne qeder|nece|goster|top/.test(q)){
-        const words=q.split(' ').filter(w=>w.length>3&&!['satilib','satilan','mehsulun','mehsullari','goster','siyahisi'].includes(w));
-        const matches=inventory.filter(p=>words.some(w=>norm(p.name).includes(w)||norm(p.category).includes(w)));
-        if(matches.length)candidates=matches;
-      }
+    const allProducts=inventory.filter(Boolean);
+    const stopWords=new Set(['bu','bir','ne','qeder','nece','denə','dene','eded','satilib','satilan','satis','satishi','satisi','mehsul','mehsulu','mehsullar','mehsullari','kateqoriya','butun','hamisi','indiyə','qeder','indiyəqeder','buay','kecen','ay','il','tarix','tarixde','hesabat','menfeet','maya','siyahi','siyahisi','goster','gostər','son','en','cox','az','daha','var','mi','mu','dur','dir','necə','hansi','hansilar','analiz','et','edin','etmisem','satmisam','almişam','almisam']);
+    const queryWords=q.split(' ').filter(w=>w.length>2&&!stopWords.has(w));
+    const scoreProduct=p=>{
+      const name=norm(p.name),category=norm(p.category),sku=norm(p.sku);
+      let score=0;
+      if(name&&q.includes(name))score+=100+name.length;
+      if(sku&&q.includes(sku))score+=120+sku.length;
+      for(const w of queryWords){if(name.split(' ').some(t=>t===w))score+=12;else if(name.includes(w))score+=7;if(category.split(' ').some(t=>t===w))score+=10;else if(category.includes(w))score+=5;}
+      return score;
+    };
+    const ranked=allProducts.map(p=>({p,score:scoreProduct(p)})).filter(x=>x.score>0).sort((x,y)=>y.score-x.score);
+    const bestScore=ranked[0]?.score||0;
+    let candidates=bestScore?ranked.filter(x=>x.score>=Math.max(5,bestScore-8)).map(x=>x.p):allProducts;
+    const hasProductIntent=bestScore>0;
+    if(!hasProductIntent&&queryWords.length){
+      const categoryHits=allProducts.filter(p=>queryWords.some(w=>norm(p.category).split(' ').some(t=>t===w)||norm(p.category).includes(w)));
+      if(categoryHits.length)candidates=categoryHits;
     }
     const rows=paidSales.filter(s=>{
       const d=dateOf(s.paid_at);if(period.from&&(!d||d<period.from||d>=period.to))return false;
