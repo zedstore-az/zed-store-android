@@ -47,12 +47,28 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     const allProducts=inventory.filter(Boolean);
     const stopWords=new Set(['bu','bir','ne','qeder','nece','denə','dene','eded','satilib','satilan','satis','satishi','satisi','mehsul','mehsulu','mehsullar','mehsullari','kateqoriya','butun','hamisi','indiyə','qeder','indiyəqeder','buay','kecen','ay','il','tarix','tarixde','hesabat','menfeet','maya','siyahi','siyahisi','goster','gostər','son','en','cox','az','daha','var','mi','mu','dur','dir','necə','hansi','hansilar','analiz','et','edin','etmisem','satmisam','almişam','almisam']);
     const queryWords=q.split(' ').filter(w=>w.length>2&&!stopWords.has(w));
+    // Azerbaijani product/category words often appear with plural and case suffixes:
+    // "ətirləri" -> "ətir", "qulaqlıqları" -> "qulaqlıq".
+    const stem=w=>{
+      let x=norm(w);
+      const suffixes=['larinin','lerinin','larindan','lerinden','larina','lerine','lari','leri','lardan','lerden','lardan','lerden','lar','ler','nin','nin','dan','den','ina','ine','ini','unu','unu','i','ı','u','u'];
+      for(const suffix of suffixes){if(x.length>suffix.length+2&&x.endsWith(suffix)){x=x.slice(0,-suffix.length);break;}}
+      return x;
+    };
+    const tokenMatch=(a,b)=>{
+      const x=stem(a),y=stem(b);
+      return x===y||(x.length>=3&&y.length>=3&&(x.startsWith(y)||y.startsWith(x)));
+    };
     const scoreProduct=p=>{
-      const name=norm(p.name),category=norm(p.category),sku=norm(p.sku);
+      const name=norm(p.name||p.product_name),category=norm(p.category||p.category_name),sku=norm(p.sku);
+      const nameTokens=name.split(' ').filter(Boolean),categoryTokens=category.split(' ').filter(Boolean);
       let score=0;
       if(name&&q.includes(name))score+=100+name.length;
       if(sku&&q.includes(sku))score+=120+sku.length;
-      for(const w of queryWords){if(name.split(' ').some(t=>t===w))score+=12;else if(name.includes(w))score+=7;if(category.split(' ').some(t=>t===w))score+=10;else if(category.includes(w))score+=5;}
+      for(const w of queryWords){
+        if(nameTokens.some(t=>tokenMatch(t,w)))score+=18;
+        if(categoryTokens.some(t=>tokenMatch(t,w)))score+=16;
+      }
       return score;
     };
     const ranked=allProducts.map(p=>({p,score:scoreProduct(p)})).filter(x=>x.score>0).sort((x,y)=>y.score-x.score);
