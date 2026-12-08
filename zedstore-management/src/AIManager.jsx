@@ -241,7 +241,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       const growing=analysis.filter(x=>x.trend==='Artan'||x.trend==='Yeni satış').length;
       return {kind:'potential',period:'Son 30 gün · əvvəlki 30 günlə müqayisə',rows:analysis,allRows:analysis,totals:{quantity:analysis.reduce((n,x)=>n+x.recentQty,0),cost:urgent,gross:growing,profit:analysis.reduce((n,x)=>n+x.projectedProfit,0)},text:analysis.length?'Satış potensialı və stok riski analizi hazırdır. Son 30 gündə '+growing+' məhsulun satış tempi artıb və ya yeni satış qeydi var; '+urgent+' məhsulda yüksək stok riski müşahidə olunur. 30 günlük mənfəət proqnozu son 30 günün satış tempinə əsaslanan təxmini göstəricidir.':'Analiz üçün uyğun məhsul tapılmadı.',context:{periodLabel:'Son 30 gün',periodFromKey:currentKey,periodToKey:today,previousPeriod,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
     }
-    const purchaseIntent=/(alis plani|alis-plani|satinalma plani|satinalma|tedarik plani|yeniden al|stok yenile|stok tamamla|nece eded almal|ne qeder mehsul al)/.test(q);
+    const purchaseIntent=/(alis plan|alis-plan|satinalma plan|satinalma|tedarik plan|yeniden al|stok yenile|stok tamamla|nece eded almal|ne qeder mehsul al)/.test(q);
     if(purchaseIntent){
       const today=dateKey(new Date());
       const todayDate=new Date(today+'T00:00:00Z');
