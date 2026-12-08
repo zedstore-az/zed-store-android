@@ -2010,3 +2010,20 @@ button.primary,.primary{min-height:42px}
   .body .orders-panel .record-card-actions .outline,
   .body .orders-panel .record-card-actions .primary{font-size:9px;padding:6px 5px}
 }
+
+/* ZED STORE AI read-only analysis results */
+.ai-result{display:grid;gap:13px;border:1px solid #e5ebf2;border-radius:12px;padding:15px;background:#fbfcfe;min-width:0}
+.ai-result-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ai-result-heading h3{margin:0 0 4px;font:800 15px Manrope;color:#172238}
+.ai-result-heading small{font-size:10px;color:#8793a4}
+.ai-result-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.ai-result-stats>div{display:grid;gap:6px;min-width:0;padding:11px;border:1px solid #e8edf2;border-radius:9px;background:#fff}
+.ai-result-stats small{font-size:10px;color:#8793a4}
+.ai-result-stats b{font:800 15px Manrope;color:#1e3046;overflow-wrap:anywhere}
+.ai-result .tablewrap{max-width:100%;overflow:auto}
+.ai-result table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:11px}
+.ai-result th,.ai-result td{padding:10px 11px;border-bottom:1px solid #edf1f5;text-align:left}
+.ai-result th{background:#f0f4f8;color:#65758a;font-size:10px}
+.ai-result td{color:#34445a}
+.ai-result .ai-disclaimer{margin-top:2px}
+@media(max-width:720px){.ai-result{padding:11px}.ai-result-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ai-result table{font-size:10px}.ai-result th,.ai-result td{padding:8px}}
