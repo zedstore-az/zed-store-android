@@ -2232,3 +2232,14 @@ button.primary,.primary{min-height:42px}
 .ai-tablewrap .bad{color:#ffaaa9!important}
 .ai-manager .ai-result>.ai-disclaimer{background:#172b43!important;border:1px solid #304762!important;color:#9caec5!important}
 @media(max-width:720px){.ai-result{padding:14px!important}}
+
+
+/* AI financial data quality notice */
+.ai-quality-warning{
+  display:grid;gap:5px;padding:11px 13px;border:1px solid #8a6538;
+  border-left:3px solid #e4a94f;border-radius:10px;
+  background:linear-gradient(135deg,#3b3023,#302a25);color:#f5d9aa;
+  font-size:10px;line-height:1.55
+}
+.ai-quality-warning b{font-size:10px;color:#ffd28a;font-weight:800}
+.ai-quality-warning span{color:#e3cba7}
