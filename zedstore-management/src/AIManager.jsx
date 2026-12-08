@@ -1,236 +1,104 @@
 import React, { useMemo, useState } from 'react';
-import { Bot, Send, Package, AlertTriangle, ShoppingCart, TrendingUp, MessageSquareText } from 'lucide-react';
+import { Bot, Send, Package, TrendingUp, MessageSquareText, CalendarDays, Search } from 'lucide-react';
 
 const money = value => new Intl.NumberFormat('az-AZ', { style: 'currency', currency: 'AZN' }).format(Number(value || 0));
-const norm = value => String(value || '').toLocaleLowerCase('az')
-  .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  .replace(/ı/g, 'i').replace(/ə/g, 'e').replace(/ş/g, 's')
-  .replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ö/g, 'o')
-  .replace(/ü/g, 'u').replace(/\s+/g, ' ').trim();
-const monthKey = value => {
-  if (!value) return '';
-  const date = new Date(value);
-  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
-};
-const parseQty = value => {
-  const match = String(value || '').match(/\d+(?:[.,]\d+)?/);
-  if (!match) return null;
-  const number = Number(match[0].replace(',', '.'));
-  return Number.isFinite(number) && number >= 0 ? number : null;
-};
+const norm = value => String(value || '').toLocaleLowerCase('az-AZ').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g,'i').replace(/ə/g,'e').replace(/ş/g,'s').replace(/ç/g,'c').replace(/ğ/g,'g').replace(/ö/g,'o').replace(/ü/g,'u').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+const monthNames = {yanvar:0,yan:0,fevral:1,fev:1,mart:2,mar:2,aprel:3,apr:3,may:4,iyun:5,iyul:6,avqust:7,avgust:7,sentyabr:8,sen:8,oktyabr:9,okt:9,noyabr:10,dekabr:11};
+const dateOf = value => { if(!value)return null; const d=new Date(value); return Number.isNaN(d.getTime())?null:d; };
+const monthStart = (year,month) => new Date(year,month,1);
+const moneyNumber = value => Number(value || 0);
 
-export default function AIManager({ inventory = [], orders = [], sales = [], onStockChange }) {
-  const [input, setInput] = useState('');
-  const [pendingAddition, setPendingAddition] = useState(null);
-  const [working, setWorking] = useState(false);
-  const [messages, setMessages] = useState([{
-    role: 'assistant',
-    text: 'Salam! Mən ZED STORE anbar köməkçisiyəm. Məhsul qalığını yoxlaya və anbar dəyişikliklərini yerinə yetirə bilərəm. Məsələn: “Lenovo LS105 miqdarını 5 ədəd et”.'
-  }]);
-  const allProducts = useMemo(() => inventory, [inventory]);
-  const products = useMemo(() => inventory.filter(item => item.is_active !== false), [inventory]);
-  const shortcuts = ['Azalan stokları göstər', 'Anbarımın ümumi xülasəsini göstər', 'Bu ay satış və mənfəət nə qədərdir?', 'Ən çox satılan 5 məhsulu göstər', 'Sifarişlərin vəziyyətini göstər'];
+export default function AIManager({ inventory = [], orders = [], sales = [] }) {
+  const [input,setInput]=useState('');
+  const [working,setWorking]=useState(false);
+  const [result,setResult]=useState(null);
+  const [messages,setMessages]=useState([{role:'assistant',text:'Salam! Mən ZED STORE AI analitik köməkçisiyəm. Satış, maya dəyəri, mənfəət və məhsul siyahılarını real sistem məlumatları əsasında göstərə bilərəm. Məsələn: “Bu ay neçə ətir satılıb?”'}]);
+  const shortcuts=['İndiyə qədər nə qədər ətir satılıb?','Bu ay neçə ətir satılıb?','Keçən ay neçə qulaqlıq satılıb?','Oktyabr ayında satılan məhsulları göstər','Ən çox satılan 10 məhsul'];
 
-  function findProduct(q) {
-    const matches = allProducts.filter(item => {
-      const name = norm(item.name);
-      const sku = norm(item.sku);
-      return (name.length > 2 && q.includes(name)) || (sku.length > 1 && q.includes(sku));
-    }).sort((a, b) => Math.max(norm(b.name).length, norm(b.sku).length) - Math.max(norm(a.name).length, norm(a.sku).length));
-    if (!matches.length) return { product: null, ambiguous: false };
-    const bestLength = Math.max(norm(matches[0].name).length, norm(matches[0].sku).length);
-    const best = matches.filter(item => Math.max(norm(item.name).length, norm(item.sku).length) === bestLength);
-    return best.length === 1 ? { product: best[0], ambiguous: false } : { product: null, ambiguous: true };
+  const paidSales=useMemo(()=>{
+    const successful=new Set(orders.filter(o=>o.delivery_status==='delivered'&&o.payment_status==='paid'&&!!o.paid_at).map(o=>String(o.id)));
+    return sales.filter(s=>!!s.paid_at&&(s.sale_channel==='cash'||successful.has(String(s.order_id))));
+  },[sales,orders]);
+
+  function parsePeriod(q){
+    const now=new Date();
+    if(/butun dovr|indiy(e|ə) qeder|indiyedek|umumilikde|hamisi|tarixce/.test(q))return {from:null,to:null,label:'Bütün dövr'};
+    if(/kecen ay|ot(en|ə)n ay/.test(q)){const d=monthStart(now.getFullYear(),now.getMonth()-1);return {from:d,to:monthStart(now.getFullYear(),now.getMonth()),label:'Keçən ay'};}
+    if(/bu ay|cari ay/.test(q)){const d=monthStart(now.getFullYear(),now.getMonth());return {from:d,to:monthStart(now.getFullYear(),now.getMonth()+1),label:'Bu ay'};}
+    const yearMatch=q.match(/\b(20\d{2})\b/);const year=yearMatch?Number(yearMatch[1]):now.getFullYear();
+    for(const [name,month] of Object.entries(monthNames)){if(q.includes(name)){const from=monthStart(year,month);return {from,to:monthStart(year,month+1),label:name[0].toLocaleUpperCase('az')+name.slice(1)+' '+year};}}
+    return {from:null,to:null,label:'Bütün dövr'};
   }
 
-  function quantityText(q, product) {
-    let text = q;
-    const name = norm(product.name);
-    const sku = norm(product.sku);
-    if (name) text = text.replace(name, ' ');
-    if (sku) text = text.replace(sku, ' ');
-    return text;
+  function buildAnswer(raw){
+    const q=norm(raw);
+    const period=parsePeriod(q);
+    let candidates=inventory.filter(p=>p.is_active!==false);
+    const categoryTerms=[
+      {terms:['etir','parfum','perfume','fragrance'],test:p=>/etir|parfum/i.test(String(p.category||'')+' '+String(p.name||''))},
+      {terms:['qulaqliq','qulaqliqlar','headphone','earbud'],test:p=>/qulaqliq|qarnitura|headphone|earbud/i.test(String(p.category||'')+' '+String(p.name||''))},
+    ];
+    const category=categoryTerms.find(c=>c.terms.some(t=>q.includes(norm(t))));
+    const named=candidates.filter(p=>{const n=norm(p.name),sku=norm(p.sku);return (n.length>2&&q.includes(n))||(sku.length>2&&q.includes(sku));});
+    if(named.length)candidates=named;
+    else if(category)candidates=candidates.filter(category.test);
+    else {
+      const categoryMatch=candidates.filter(p=>{const c=norm(p.category);return c.length>2&&q.includes(c);});
+      if(categoryMatch.length)candidates=categoryMatch;
+      else if(!/butun|hamisi|mehsul|satilan|satis|dovr|ay|il|tarix|hesabat|menfeet|maya|siyahi|ne qeder|nece|goster|top/.test(q)){
+        const words=q.split(' ').filter(w=>w.length>3&&!['satilib','satilan','mehsulun','mehsullari','goster','siyahisi'].includes(w));
+        const matches=inventory.filter(p=>words.some(w=>norm(p.name).includes(w)||norm(p.category).includes(w)));
+        if(matches.length)candidates=matches;
+      }
+    }
+    const rows=paidSales.filter(s=>{
+      const d=dateOf(s.paid_at);if(period.from&&(!d||d<period.from||d>=period.to))return false;
+      if(!candidates.length)return false;
+      return candidates.some(p=>String(p.id)===String(s.product_id)||norm(p.name)===norm(s.product_name));
+    });
+    const grouped=new Map();
+    for(const s of rows){
+      const key=String(s.product_id||norm(s.product_name));
+      const row=grouped.get(key)||{id:key,name:s.product_name||inventory.find(p=>String(p.id)===String(s.product_id))?.name||'Məhsul',category:inventory.find(p=>String(p.id)===String(s.product_id))?.category||'—',quantity:0,cost:0,gross:0,payout:0,profit:0,records:0};
+      const qty=moneyNumber(s.quantity);
+      row.quantity+=qty;row.cost+=moneyNumber(s.unit_cost)*qty;
+      row.gross+=moneyNumber(s.sale_channel==='cash'?s.customer_sale_price:s.birmarket_sale_price)*qty;
+      row.payout+=moneyNumber(s.transferred_amount)*qty;row.profit+=moneyNumber(s.net_profit);row.records+=1;
+      grouped.set(key,row);
+    }
+    const list=[...grouped.values()].sort((a,b)=>b.quantity-a.quantity);
+    const totals=list.reduce((a,r)=>({quantity:a.quantity+r.quantity,cost:a.cost+r.cost,gross:a.gross+r.gross,payout:a.payout+r.payout,profit:a.profit+r.profit}),{quantity:0,cost:0,gross:0,payout:0,profit:0});
+    const intent=/stok|anbar|qalig/.test(q)&&!/sat|satis|satilib|satilan/.test(q);
+    if(intent){
+      const stock=candidates.map(p=>({name:p.name,category:p.category||'—',quantity:moneyNumber(p.stock_qty),cost:moneyNumber(p.cost_price),value:moneyNumber(p.stock_qty)*moneyNumber(p.cost_price)}));
+      return {kind:'stock',period:period.label,rows:stock,totals:{quantity:stock.reduce((n,x)=>n+x.quantity,0),cost:stock.reduce((n,x)=>n+x.value,0)},text:stock.length?'Anbar məlumatları hazırdır.':'Uyğun məhsul tapılmadı.'};
+    }
+    return {kind:'sales',period:period.label,rows:list,totals,text:list.length?'Sorğuya uyğun ödənişi təsdiqlənmiş satışlar tapıldı.':'Seçilmiş dövr və məhsul üzrə ödənişi təsdiqlənmiş satış qeydi tapılmadı.'};
   }
 
-  function requestedQuantity(q, product) {
-    const text = quantityText(q, product);
-    const setMatch = text.match(/(?:miqdar(?:ini|i)?|stok(?:unu|u)?|qaligini|sayini)\s*(?:ne? qeder|=|:)?\s*(\d+(?:[.,]\d+)?)/);
-    if (setMatch) return Number(setMatch[1].replace(',', '.'));
-    const afterUnit = text.match(/(\d+(?:[.,]\d+)?)\s*(?:eded|ed)\s*(?:et|olsun|qoy)/);
-    if (afterUnit) return Number(afterUnit[1].replace(',', '.'));
-    const allNumbers = text.match(/\d+(?:[.,]\d+)?/g);
-    if (allNumbers?.length) return Number(allNumbers[allNumbers.length - 1].replace(',', '.'));
-    return null;
-  }
-
-  async function changeStock(product, newQty, note, successLead) {
-    if (!onStockChange) return 'Anbar dəyişiklik funksiyası qoşulmayıb. Səhifəni yenilə və yenidən yoxla.';
-    if (!Number.isFinite(newQty) || newQty < 0) return 'Miqdar düzgün deyil. Sıfır və ya daha böyük rəqəm yaz.';
-    setWorking(true);
-    try {
-      const result = await onStockChange(product.id, newQty, note);
-      const oldQty = Number(result?.old_stock_qty ?? product.stock_qty ?? 0);
-      const savedQty = Number(result?.new_stock_qty ?? newQty);
-      const delta = savedQty - oldQty;
-      return successLead + '\n' + product.name + '\nƏvvəlki qalıq: ' + oldQty +
-        ' ədəd\nDəyişiklik: ' + (delta > 0 ? '+' : '') + delta +
-        ' ədəd\nYeni anbar qalığı: ' + savedQty + ' ədəd.';
-    } catch (error) {
-      return 'Dəyişiklik yadda saxlanmadı: ' + (error?.message || 'Naməlum xəta');
-    } finally {
-      setWorking(false);
-    }
-  }
-
-  async function answer(raw) {
-    const q = norm(raw);
-
-    if (pendingAddition) {
-      if (q.includes('legv et') || q === 'legv' || q === 'dayandir') {
-        setPendingAddition(null);
-        return 'Anbara əlavə etmə əmri ləğv edildi.';
-      }
-      const qty = parseQty(q);
-      if (qty === null || qty <= 0) return 'Zəhmət olmasa əlavə ediləcək miqdarı rəqəmlə yaz. Məsələn: 5';
-      const product = allProducts.find(item => item.id === pendingAddition.productId);
-      setPendingAddition(null);
-      if (!product) return 'Məhsul siyahıda tapılmadı. Məhsul məlumatlarını yenilə və yenidən cəhd et.';
-      return changeStock(product, Number(product.stock_qty || 0) + qty, 'AI Manager: anbara ' + qty + ' ədəd əlavə edildi', 'Miqdar anbara əlavə edildi.');
-    }
-
-    const { product: matched, ambiguous } = findProduct(q);
-    const removeAll = ['satisdan cixart', 'anbardan cixart', 'ambardan cixart', 'stokdan cixart', 'anbardan sil'].some(phrase => q.includes(phrase));
-    const addIntent = ['satisa cixart', 'anbara elave et', 'ambara elave et', 'anbarima elave et', 'stoka elave et', 'stok elave et'].some(phrase => q.includes(phrase));
-    const setIntent = /(miqdarini|miqdari|stokunu|qaligini|sayini)/.test(q);
-    const setQty = matched && setIntent ? requestedQuantity(q, matched) : null;
-    const subtractIntent = !removeAll && !addIntent && !setIntent &&
-      (q.includes('eded cix') || q.includes('eded azalt') || q.includes('stokdan ') || q.includes('anbardan '));
-    const subtractQty = matched && subtractIntent ? requestedQuantity(q, matched) : null;
-
-    if (removeAll || addIntent || setIntent || subtractIntent) {
-      if (ambiguous) return 'Bu ada uyğun bir neçə məhsul tapıldı. Zəhmət olmasa məhsulun tam adını və ya SKU kodunu yaz.';
-      if (!matched) return 'Məhsulu tapa bilmədim. Məhsulun adını və ya SKU kodunu dəqiq yaz.';
-      const current = Number(matched.stock_qty || 0);
-
-      if (removeAll) {
-        return changeStock(matched, 0, 'AI Manager: məhsulun anbar qalığı sıfırlandı', 'Məhsulun bütün qalığı anbardan çıxarıldı.');
-      }
-      if (addIntent) {
-        const qty = requestedQuantity(q, matched);
-        if (qty === null || qty <= 0) {
-          setPendingAddition({ productId: matched.id, productName: matched.name });
-          return matched.name + ' üçün hazırkı qalıq ' + current + ' ədəddir. Neçə ədəd əlavə edim? Sadəcə rəqəmi yaz. Ləğv etmək üçün “ləğv et” yaz.';
-        }
-        return changeStock(matched, current + qty, 'AI Manager: anbara ' + qty + ' ədəd əlavə edildi', 'Miqdar anbara əlavə edildi.');
-      }
-      if (setIntent) {
-        if (setQty === null || !Number.isFinite(setQty)) return 'Yeni miqdarı qeyd et. Məsələn: “' + matched.name + ' miqdarını 5 ədəd et”.';
-        return changeStock(matched, setQty, 'AI Manager: anbar qalığı ' + setQty + ' ədədə təyin edildi', 'Anbar qalığı yeniləndi.');
-      }
-      if (subtractIntent) {
-        if (subtractQty === null || subtractQty <= 0) return 'Neçə ədəd çıxılacağını rəqəmlə yaz.';
-        if (subtractQty > current) return 'Anbarda yalnız ' + current + ' ədəd var. Bundan artıq çıxmaq mümkün deyil.';
-        return changeStock(matched, current - subtractQty, 'AI Manager: anbardan ' + subtractQty + ' ədəd çıxıldı', 'Məhsul qalığı azaldıldı.');
-      }
-    }
-
-    if (q.includes('azalan') || q.includes('az qalan') || q.includes('az stok') || q.includes('stokda olmayan')) {
-      const low = products.filter(item => Number(item.stock_qty || 0) <= Number(item.low_stock_threshold || 0));
-      if (!low.length) return 'Hazırda az stok həddinə düşən aktiv məhsul yoxdur.';
-      return 'Azalan və ya bitmiş stok məhsulları (' + low.length + '):\n' +
-        low.slice(0, 30).map((item, index) => (index + 1) + '. ' + item.name + ' — ' + Number(item.stock_qty || 0) + ' ədəd qalıb (hədd: ' + Number(item.low_stock_threshold || 0) + ')').join('\n') +
-        (low.length > 30 ? '\n... və daha ' + (low.length - 30) + ' məhsul.' : '');
-    }
-
-    if (matched) {
-      return matched.name + '\nAnbar qalığı: ' + Number(matched.stock_qty || 0) + ' ədəd\nAz stok həddi: ' + Number(matched.low_stock_threshold || 0) +
-        '\nMaya qiyməti: ' + money(matched.cost_price) + '\nSatış qiyməti: ' + money(matched.sale_price) +
-        (matched.sku ? '\nSKU: ' + matched.sku : '') + (matched.category ? '\nKateqoriya: ' + matched.category : '');
-    }
-
-    if (q.includes('ən çox sat') || q.includes('cox sat') || q.includes('top məhsul') || q.includes('top mehsul')) {
-      const totals = new Map();
-      sales.forEach(item => {
-        const key = item.product_name || 'Adsız məhsul';
-        totals.set(key, (totals.get(key) || 0) + Number(item.quantity || 0));
-      });
-      const top = [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
-      return top.length ? 'Ən çox satılan məhsullar:\n' + top.map((item, index) => (index + 1) + '. ' + item[0] + ' — ' + item[1] + ' ədəd').join('\n') : 'Hələ satış qeydi yoxdur.';
-    }
-
-    if (q.includes('bu ay') || q.includes('satış') || q.includes('satis') || q.includes('mənfəət') || q.includes('menfeet') || q.includes('dövriyyə') || q.includes('dovriyye')) {
-      const currentMonth = monthKey(new Date());
-      const rows = sales.filter(item => item.paid_at && monthKey(item.paid_at) === currentMonth);
-      const units = rows.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-      const turnover = rows.reduce((sum, item) => sum + Number(item.transferred_amount || 0) * Number(item.quantity || 0), 0);
-      const profit = rows.reduce((sum, item) => sum + Number(item.net_profit || 0), 0);
-      return 'Bu ayın ödənişi təsdiqlənmiş satışları:\nSatış qeydi: ' + rows.length +
-        '\nSatılan məhsul sayı: ' + units + ' ədəd\nKöçən məbləğ: ' + money(turnover) +
-        '\nXalis mənfəət: ' + money(profit);
-    }
-
-    if (q.includes('sifariş') || q.includes('sifaris')) {
-      const labels = { new: 'Yeni', ready: 'Təhvilə hazır', courier: 'Kuryerdə', pickup_point: 'Paylama məntəqəsində', delivered: 'Təhvil verilib', cancelled: 'Ləğv edilib' };
-      const counts = {};
-      orders.forEach(item => { const key = item.delivery_status || 'naməlum'; counts[key] = (counts[key] || 0) + 1; });
-      const pending = orders.filter(item => !['delivered', 'cancelled'].includes(item.delivery_status)).length;
-      return 'Sifarişlərin ümumi sayı: ' + orders.length + '\nProsesdə olan sifarişlər: ' + pending + '\n' +
-        (Object.entries(counts).map(([key, count]) => (labels[key] || key) + ': ' + count).join('\n') || 'Sifariş yoxdur.');
-    }
-
-    if (q.includes('anbar') || q.includes('stok') || q.includes('qalıq') || q.includes('qaliq') || q.includes('xülasə') || q.includes('xulase')) {
-      const units = products.reduce((sum, item) => sum + Number(item.stock_qty || 0), 0);
-      const empty = products.filter(item => Number(item.stock_qty || 0) <= 0).length;
-      const low = products.filter(item => Number(item.stock_qty || 0) <= Number(item.low_stock_threshold || 0)).length;
-      const costValue = products.reduce((sum, item) => sum + Number(item.stock_qty || 0) * Number(item.cost_price || 0), 0);
-      const saleValue = products.reduce((sum, item) => sum + Number(item.stock_qty || 0) * Number(item.sale_price || 0), 0);
-      return 'ZED STORE anbar xülasəsi:\nAktiv məhsul sayı: ' + products.length +
-        '\nÜmumi stok: ' + units + ' ədəd\nAzalan stok: ' + low +
-        '\nStokda olmayan məhsul: ' + empty +
-        '\nAnbarın maya dəyəri: ' + money(costValue) +
-        '\nSatış qiyməti ilə ümumi dəyər: ' + money(saleValue);
-    }
-
-    if (q.includes('kömək') || q.includes('komək') || q.includes('nə edə') || q.includes('ne ede')) {
-      return 'Bunları edə bilərəm:\n• Məhsulun adını yazıb qalığını öyrən\n• “Məhsul adı satışdan çıxart” — qalığı sıfırla\n• “Məhsul adı satışa çıxart” — əlavə ediləcək miqdarı soruş\n• “Məhsul adı miqdarını 5 ədəd et” — qalığı 5 et\n• “Məhsul adı 2 ədəd çıx” — qalıqdan 2 çıx\n• Azalan stokları, anbar xülasəsini, satışları və sifarişləri göstər';
-    }
-
-    return 'Bu əmri hələ tanımadım. Anbar əmrləri üçün məhsulun adını və istədiyin dəyişikliyi yaz. Məsələn: “Lenovo LS105 miqdarını 5 ədəd et”.';
-  }
-
-  async function send(event) {
-    event.preventDefault();
-    const value = input.trim();
-    if (!value || working) return;
-    setMessages(previous => [...previous, { role: 'user', text: value }]);
-    setInput('');
-    const response = await answer(value);
-    setMessages(previous => [...previous, { role: 'assistant', text: response }]);
+  function send(event){
+    event.preventDefault();const value=input.trim();if(!value||working)return;
+    setWorking(true);setInput('');setMessages(prev=>[...prev,{role:'user',text:value}]);
+    try{const data=buildAnswer(value);setResult(data);setMessages(prev=>[...prev,{role:'assistant',text:data.text+' Dövr: '+data.period+'.'}]);}
+    catch(error){setResult(null);setMessages(prev=>[...prev,{role:'assistant',text:'Məlumatı analiz edərkən xəta baş verdi. Zəhmət olmasa sorğunu bir daha yoxla.'}]);console.error('ZED STORE AI analysis failed',error);}
+    finally{setWorking(false);}
   }
 
   return <section className="ai-manager">
-    <div className="ai-head">
-      <span className="ai-avatar"><Bot /></span>
-      <div><h2>AI Manager</h2><p>ZED STORE · lokal anbar köməkçisi</p></div>
-      <span className="ai-status">Ödənişsiz rejim</span>
-    </div>
-    <div className="ai-shortcuts">
-      <button type="button" onClick={() => setInput(shortcuts[0])}><AlertTriangle /> Azalan stoklar</button>
-      <button type="button" onClick={() => setInput(shortcuts[1])}><Package /> Anbar xülasəsi</button>
-      <button type="button" onClick={() => setInput(shortcuts[2])}><TrendingUp /> Bu ayın mənfəəti</button>
-      <button type="button" onClick={() => setInput(shortcuts[3])}><TrendingUp /> Ən çox satılanlar</button>
-      <button type="button" onClick={() => setInput(shortcuts[4])}><ShoppingCart /> Sifarişlər</button>
-    </div>
-    <div className="ai-messages" aria-live="polite">
-      {messages.map((message, index) => <div className={'ai-message ' + message.role} key={index}>
-        <span>{message.role === 'assistant' ? <Bot /> : <MessageSquareText />}</span>
-        <p>{message.text}</p>
-      </div>)}
-    </div>
-    <form className="ai-compose" onSubmit={send}>
-      <input value={input} onChange={event => setInput(event.target.value)} placeholder="Məhsul adı, stok, satış və ya sifariş yaz..." aria-label="AI Manager mesajı" />
-      <button className="primary" type="submit" disabled={!input.trim() || working}><Send size={17} /> {working ? 'İcra olunur...' : 'Göndər'}</button>
-    </form>
-    <p className="ai-disclaimer">Anbar dəyişiklikləri birbaşa hesabında yadda saxlanılır və hər dəyişiklik stok tarixçəsinə yazılır. Bu lokal köməkçi ayrıca AI API açarı və ödəniş tələb etmir.</p>
+    <div className="ai-head"><span className="ai-avatar"><Bot/></span><div><h2>ZED STORE AI</h2><p>Real satış və anbar məlumatlarının analizi · yalnız oxu rejimi</p></div><span className="ai-status">Read-only</span></div>
+    <div className="ai-shortcuts">{shortcuts.map((s,i)=><button type="button" key={s} onClick={()=>setInput(s)}>{i===0?<Package/>:i===1?<CalendarDays/>:i===2?<TrendingUp/>:i===3?<Search/>:<TrendingUp/>}{s}</button>)}</div>
+    <div className="ai-messages" aria-live="polite">{messages.map((m,i)=><div className={'ai-message '+m.role} key={i}><span>{m.role==='assistant'?<Bot/>:<MessageSquareText/>}</span><p>{m.text}</p></div>)}</div>
+    {result&&<div className="ai-result">
+      <div className="ai-result-heading"><div><h3>{result.kind==='stock'?'Anbar nəticələri':'Satış analizi'}</h3><small>{result.period} · {result.rows.length} məhsul</small></div></div>
+      <div className="ai-result-stats">
+        <div><small>{result.kind==='stock'?'Anbardakı say':'Satılan miqdar'}</small><b>{result.totals.quantity} ədəd</b></div>
+        <div><small>{result.kind==='stock'?'Anbarın maya dəyəri':'Ümumi maya'}</small><b>{money(result.totals.cost)}</b></div>
+        {result.kind==='sales'&&<><div><small>Ümumi satış</small><b>{money(result.totals.gross)}</b></div><div><small>Xalis mənfəət</small><b>{money(result.totals.profit)}</b></div></>}
+      </div>
+      <div className="tablewrap"><table><thead><tr>{result.kind==='stock'?<><th>Məhsul</th><th>Kateqoriya</th><th>Qalıq</th><th>Vahid maya</th><th>Ümumi maya</th></>:<><th>Məhsul</th><th>Kateqoriya</th><th>Satılan say</th><th>Ümumi maya</th><th>Ümumi satış</th><th>Köçən məbləğ</th><th>Mənfəət</th></>}</tr></thead><tbody>{result.rows.map(r=><tr key={r.id||r.name}><td><b>{r.name}</b></td><td>{r.category}</td>{result.kind==='stock'?<><td>{r.quantity}</td><td>{money(r.cost)}</td><td>{money(r.value)}</td></>:<><td>{r.quantity}</td><td>{money(r.cost)}</td><td>{money(r.gross)}</td><td>{money(r.payout)}</td><td className={r.profit>=0?'good':'bad'}>{money(r.profit)}</td></>}</tr>)}</tbody></table>{!result.rows.length&&<p className="empty">Bu sorğuya uyğun məlumat tapılmadı.</p>}</div>
+      <p className="ai-disclaimer">Yalnız ödənişi təsdiqlənmiş satışlar hesablanır. Birmarket sifarişlərində təhvil edilmiş və ödənişi təsdiqlənmiş sifarişlər, nağd satışlarda isə paid_at qeydi olan satışlar nəzərə alınır. Ləğv və gözləmədə olan satışlar daxil deyil.</p>
+    </div>}
+    <form className="ai-compose" onSubmit={send}><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Məsələn: Oktyabr ayında neçə qulaqlıq satılıb?"/><button className="primary" type="submit" disabled={!input.trim()||working}><Send size={17}/>{working?'Analiz edilir...':'Soruş'}</button></form>
+    <p className="ai-disclaimer">Bu köməkçi yalnız məlumatları oxuyur və analiz edir. Məhsul, stok, sifariş, qiymət və ödəniş məlumatlarını dəyişmək imkanı yoxdur.</p>
   </section>;
 }
