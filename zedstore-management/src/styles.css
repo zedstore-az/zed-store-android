@@ -2243,3 +2243,13 @@ button.primary,.primary{min-height:42px}
 }
 .ai-quality-warning b{font-size:10px;color:#ffd28a;font-weight:800}
 .ai-quality-warning span{color:#e3cba7}
+
+
+.ai-period-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0;padding:12px;border:1px solid rgba(117,153,220,.2);border-radius:14px;background:linear-gradient(135deg,rgba(21,39,72,.96),rgba(12,24,47,.96));color:#eef4ff}
+.ai-period-comparison>div{display:flex;flex-direction:column;gap:5px;padding:10px;border-radius:10px;background:rgba(255,255,255,.045);min-width:0}
+.ai-period-comparison small{color:#9eb4d7;font-size:11px}
+.ai-period-comparison>div>b{font-size:18px;color:#fff;font-weight:750;overflow-wrap:anywhere}
+.ai-period-comparison span{font-size:11px;color:#aabbd5}
+.ai-period-comparison p{grid-column:1/-1;margin:2px 2px 0;color:#c7d7ef;font-size:12px}
+.ai-period-comparison p b{color:#8fd9ff}
+@media(max-width:520px){.ai-period-comparison{gap:7px;padding:9px}.ai-period-comparison>div{padding:8px}.ai-period-comparison>div>b{font-size:15px}}
