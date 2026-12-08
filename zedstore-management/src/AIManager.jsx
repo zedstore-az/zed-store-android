@@ -134,25 +134,38 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       return candidates.some(p=>String(p.id)===String(s.product_id)||norm(p.name)===norm(s.product_name));
     });
     const grouped=new Map();
+    const dataQuality={paidRecords:rows.length,incompleteRecords:0,incompleteQuantity:0,unknownQuantityRecords:0,financialRecords:0};
+    const hasNumber=value=>value!==null&&value!==undefined&&String(value).trim()!==''&&Number.isFinite(Number(value))&&Number(value)>=0;
+    const cents=value=>Math.round((Number(value)+Number.EPSILON)*100)/100;
     for(const s of rows){
       const key=String(s.product_id||norm(s.product_name));
-      const row=grouped.get(key)||{id:key,name:s.product_name||inventory.find(p=>String(p.id)===String(s.product_id))?.name||'Məhsul',category:inventory.find(p=>String(p.id)===String(s.product_id))?.category||'—',quantity:0,cost:0,gross:0,payout:0,profit:0,records:0};
-      const qty=moneyNumber(s.quantity);
-      const unitCost=moneyNumber(s.unit_cost);
-      const receivedPerUnit=s.sale_channel==='cash'?moneyNumber(s.customer_sale_price):moneyNumber(s.transferred_amount);
-      row.quantity+=qty;
-      row.cost+=unitCost*qty;
-      // Turnover is the amount actually received: cash sale price for cash sales,
-      // Birmarket transferred amount for marketplace sales.
-      row.gross+=receivedPerUnit*qty;
-      row.payout+=receivedPerUnit*qty;
-      // Profit is calculated consistently from received amount minus cost.
-      row.profit+=(receivedPerUnit-unitCost)*qty;
+      const row=grouped.get(key)||{id:key,name:s.product_name||inventory.find(p=>String(p.id)===String(s.product_id))?.name||'Məhsul',category:inventory.find(p=>String(p.id)===String(s.product_id))?.category||'—',quantity:0,cost:0,gross:0,payout:0,profit:0,records:0,incompleteRecords:0};
+      const qtyValid=hasNumber(s.quantity)&&Number(s.quantity)>0;
+      const qty=qtyValid?Number(s.quantity):0;
+      const costValid=hasNumber(s.unit_cost);
+      const receivedValue=s.sale_channel==='cash'?s.customer_sale_price:s.transferred_amount;
+      const receivedValid=hasNumber(receivedValue);
       row.records+=1;
+      if(qtyValid)row.quantity+=qty;
+      else dataQuality.unknownQuantityRecords+=1;
+      if(!qtyValid||!costValid||!receivedValid){
+        row.incompleteRecords+=1;
+        dataQuality.incompleteRecords+=1;
+        if(qtyValid)dataQuality.incompleteQuantity+=qty;
+        grouped.set(key,row);
+        continue;
+      }
+      const unitCost=Number(s.unit_cost);
+      const receivedPerUnit=Number(receivedValue);
+      row.cost=cents(row.cost+unitCost*qty);
+      row.gross=cents(row.gross+receivedPerUnit*qty);
+      row.payout=row.gross;
+      row.profit=cents(row.profit+(receivedPerUnit-unitCost)*qty);
+      dataQuality.financialRecords+=1;
       grouped.set(key,row);
     }
     const list=[...grouped.values()].sort((a,b)=>b.quantity-a.quantity);
-    const totals=list.reduce((a,r)=>({quantity:a.quantity+r.quantity,cost:a.cost+r.cost,gross:a.gross+r.gross,payout:a.payout+r.payout,profit:a.profit+r.profit}),{quantity:0,cost:0,gross:0,payout:0,profit:0});
+    const totals=list.reduce((a,r)=>({quantity:a.quantity+r.quantity,cost:cents(a.cost+r.cost),gross:cents(a.gross+r.gross),payout:cents(a.payout+r.payout),profit:cents(a.profit+r.profit)}),{quantity:0,cost:0,gross:0,payout:0,profit:0});
     const intent=/stok|anbar|qalig/.test(q)&&!/sat|satis|satilib|satilan/.test(q);
     if(intent){
       const stock=candidates.map(p=>({name:p.name,category:p.category||'—',quantity:moneyNumber(p.stock_qty),cost:moneyNumber(p.cost_price),value:moneyNumber(p.stock_qty)*moneyNumber(p.cost_price)})).sort((a,b)=>b.quantity-a.quantity);
@@ -165,10 +178,13 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     const sortedList=[...list].sort((a,b)=>b[sortMode]-a[sortMode]);
     const visibleList=limit?sortedList.slice(0,limit):sortedList;
     const sourceLabel=effectiveChannel==='cash'?' · yalnız nağd satış':effectiveChannel==='birmarket'?' · yalnız Birmarket':'';
+    const qualityNote=dataQuality.incompleteRecords
+      ? ` ${dataQuality.incompleteRecords} ödənişli satış qeydində maya və ya daxilolma məlumatı natamamdır; həmin qeydlər maliyyə cəmlərinə daxil edilməyib.`
+      : '';
     const summary=list.length
-      ? `\n\nNəticə: ${totals.quantity} ədəd məhsul, ${money(totals.gross)} faktiki daxilolma, ${money(totals.cost)} maya və ${money(totals.profit)} mənfəət.`
+      ? `\n\nNəticə: ${totals.quantity} ədəd məhsul, ${money(totals.gross)} faktiki daxilolma, ${money(totals.cost)} maya və ${money(totals.profit)} mənfəət.${qualityNote}`
       : '\n\nBu dövr və seçim üzrə ödənişi təsdiqlənmiş satış tapılmadı.';
-    return {kind:'sales',period:period.label,rows:visibleList,allRows:sortedList,totals,channelLabel:sourceLabel,text:(list.length?'Satış analizi hazırdır.':'Uyğun satış tapılmadı.')+summary,limit,sortMode,context:{periodLabel:period.label,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
+    return {kind:'sales',period:period.label,rows:visibleList,allRows:sortedList,totals,dataQuality,channelLabel:sourceLabel,text:(list.length?'Satış analizi hazırdır.':'Uyğun satış tapılmadı.')+summary,limit,sortMode,context:{periodLabel:period.label,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
   }
 
   function send(event){
@@ -204,7 +220,8 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       </div>
       <div className="ai-table-heading"><div><b>{result.kind==='stock'?'Məhsul detalları':'Satışların detallı siyahısı'}</b><small>{displayedRows.length} sətir göstərilir</small></div>{result.allRows?.length>result.rows.length&&<button type="button" onClick={()=>setShowAllRows(v=>!v)}>{showAllRows?'İlk nəticələr':'Hamısını göstər'}</button>}</div>
       <div className="tablewrap ai-tablewrap"><table><thead><tr>{result.kind==='stock'?<><th>Məhsul</th><th>Kateqoriya</th><th>Qalıq</th><th>Vahid maya</th><th>Ümumi maya</th></>:<><th>Məhsul</th><th>Kateqoriya</th><th>Satılan say</th><th>Ümumi maya</th><th>Faktiki daxilolma</th><th>Mənfəət</th></>}</tr></thead><tbody>{displayedRows.map(r=><tr key={r.id||r.name}><td><b>{r.name}</b></td><td>{r.category}</td>{result.kind==='stock'?<><td>{r.quantity}</td><td>{money(r.cost)}</td><td>{money(r.value)}</td></>:<><td>{r.quantity}</td><td>{money(r.cost)}</td><td>{money(r.gross)}</td><td className={r.profit>=0?'good':'bad'}>{money(r.profit)}</td></>}</tr>)}</tbody></table>{!result.rows.length&&<p className="empty">Bu sorğuya uyğun məlumat tapılmadı.</p>}</div>
-      <p className="ai-disclaimer">Hesabat yalnız ödənişi təsdiqlənmiş satışlara əsaslanır. Birmarket üzrə təhvil edilmiş və ödənişi təsdiqlənmiş sifarişlər, nağd satışlarda isə ödəniş tarixi olan qeydlər hesablanır. Ləğv və gözləmədə olan satışlar daxil deyil.</p>
+      {result.kind==='sales'&&result.dataQuality?.incompleteRecords>0&&<div className="ai-quality-warning"><b>Məlumat keyfiyyəti xəbərdarlığı</b><span>{result.dataQuality.incompleteRecords} satış qeydində maliyyə məlumatı natamamdır. Bu qeydlər satılan sayda göstərilir, lakin maya, daxilolma və mənfəət cəmlərinə daxil edilmir. Natamam miqdar: {result.dataQuality.incompleteQuantity} ədəd. {result.dataQuality.unknownQuantityRecords>0?result.dataQuality.unknownQuantityRecords+' qeyddə miqdar da məlum deyil.':''}</span></div>}
+      <p className="ai-disclaimer">Hesabat yalnız ödənişi təsdiqlənmiş satışlara əsaslanır. Birmarket üzrə təhvil edilmiş və ödənişi təsdiqlənmiş sifarişlər, nağd satışlarda isə ödəniş tarixi olan qeydlər hesablanır. Ləğv və gözləmədə olan satışlar daxil deyil. Maya və faktiki daxilolma çatışmayan qeydlər maliyyə cəmlərinə səssizcə sıfır kimi daxil edilmir.</p>
     </div>}
     <form className="ai-compose" onSubmit={send}><span className="ai-compose-icon"><Sparkles/></span><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Məsələn: 2026-cı ilin oktyabrında neçə qulaqlıq satılıb?" aria-label="AI analitik köməkçiyə sual yaz"/><button className="primary" type="submit" disabled={!input.trim()||working}><Send size={17}/>{working?'Analiz edilir...':'Soruş'}</button></form>
     <p className="ai-disclaimer ai-footer-note"><span><i/> Canlı sistem məlumatları</span><span>·</span><span>Yalnız oxu rejimi — məlumatlar dəyişdirilmir</span></p>
