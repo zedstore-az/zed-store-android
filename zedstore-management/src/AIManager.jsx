@@ -144,8 +144,8 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     const visibleList=limit?list.slice(0,limit):list;
     const sourceLabel=channelIntent==='cash'?' · yalnız nağd satış':channelIntent==='birmarket'?' · yalnız Birmarket':'';
     const summary=list.length
-      ? `\n\nNəticə: ${totals.quantity} ədəd məhsul, ${money(totals.gross)} faktiki daxilolma, ${money(totals.cost)} maya və ${money(totals.profit)} mənfəət.`
-      : '\\n\\nBu dövr və seçim üzrə ödənişi təsdiqlənmiş satış tapılmadı.';
+      ? \`\n\nNəticə: \${totals.quantity} ədəd məhsul, \${money(totals.gross)} faktiki daxilolma, \${money(totals.cost)} maya və \${money(totals.profit)} mənfəət.\`
+      : '\n\nBu dövr və seçim üzrə ödənişi təsdiqlənmiş satış tapılmadı.';
     return {kind:'sales',period:period.label,rows:visibleList,allRows:list,totals,channelLabel:sourceLabel,text:(list.length?'Satış analizi hazırdır.':'Uyğun satış tapılmadı.')+summary,limit};
   }
 
@@ -187,3 +187,4 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     <form className="ai-compose" onSubmit={send}><span className="ai-compose-icon"><Sparkles/></span><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Məsələn: 2026-cı ilin oktyabrında neçə qulaqlıq satılıb?" aria-label="AI analitik köməkçiyə sual yaz"/><button className="primary" type="submit" disabled={!input.trim()||working}><Send size={17}/>{working?'Analiz edilir...':'Soruş'}</button></form>
     <p className="ai-disclaimer ai-footer-note"><span><i/> Canlı sistem məlumatları</span><span>·</span><span>Yalnız oxu rejimi — məlumatlar dəyişdirilmir</span></p>
 }
+  </section>;
