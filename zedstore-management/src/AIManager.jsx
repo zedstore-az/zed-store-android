@@ -145,7 +145,8 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     const cents=value=>Math.round((Number(value)+Number.EPSILON)*100)/100;
     for(const s of rows){
       const key=String(s.product_id||norm(s.product_name));
-      const row=grouped.get(key)||{id:key,name:s.product_name||inventory.find(p=>String(p.id)===String(s.product_id))?.name||'Məhsul',category:inventory.find(p=>String(p.id)===String(s.product_id))?.category||'—',quantity:0,cost:0,gross:0,payout:0,profit:0,records:0,incompleteRecords:0};
+      const product=inventory.find(p=>String(p.id)===String(s.product_id)||norm(p.name)===norm(s.product_name));
+      const row=grouped.get(key)||{id:key,name:s.product_name||product?.name||'Məhsul',category:product?.category||'—',quantity:0,cost:0,gross:0,payout:0,profit:0,records:0,incompleteRecords:0,stockQty:moneyNumber(product?.stock_qty),currentUnitCost:moneyNumber(product?.cost_price)};
       const qtyValid=hasNumber(s.quantity)&&Number(s.quantity)>0;
       const qty=qtyValid?Number(s.quantity):0;
       const costValid=hasNumber(s.unit_cost);
@@ -170,7 +171,14 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       dataQuality.financialRecords+=1;
       grouped.set(key,row);
     }
-    const list=[...grouped.values()].sort((a,b)=>b.quantity-a.quantity);
+    const weakSalesIntent=/en az satilan|az satilan|en zeif satis|zeif satis|satilmayan|satis etmeyen|hec satilmayan/.test(q);
+    if(weakSalesIntent){
+      for(const p of candidates){
+        const key=String(p.id||norm(p.name));
+        if(!grouped.has(key))grouped.set(key,{id:key,name:p.name||'Məhsul',category:p.category||'—',quantity:0,cost:0,gross:0,payout:0,profit:0,records:0,incompleteRecords:0,stockQty:moneyNumber(p.stock_qty),currentUnitCost:moneyNumber(p.cost_price)});
+      }
+    }
+    const list=[...grouped.values()].map(r=>({...r,averageCost:r.quantity?cents(r.cost/r.quantity):0,averageSale:r.quantity?cents(r.gross/r.quantity):0,stockValue:r.stockQty*r.currentUnitCost})).sort((a,b)=>b.quantity-a.quantity);
     const totals=list.reduce((a,r)=>({quantity:a.quantity+r.quantity,cost:cents(a.cost+r.cost),gross:cents(a.gross+r.gross),payout:cents(a.payout+r.payout),profit:cents(a.profit+r.profit)}),{quantity:0,cost:0,gross:0,payout:0,profit:0});
     const isComparison=/muqayise|muqayisə|hansi ay|hansı ay|ferq|fərq|daha cox qazandir|daha çox qazandır|hansinda cox|hansında çox/.test(q);
     const summarizePeriod=(fromKey,toKey)=>{
@@ -203,11 +211,12 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       const stock=candidates.map(p=>({name:p.name,category:p.category||'—',quantity:moneyNumber(p.stock_qty),cost:moneyNumber(p.cost_price),value:moneyNumber(p.stock_qty)*moneyNumber(p.cost_price)})).sort((a,b)=>b.quantity-a.quantity);
       return {kind:'stock',period:period.label,rows:stock,allRows:stock,totals:{quantity:stock.reduce((n,x)=>n+x.quantity,0),cost:stock.reduce((n,x)=>n+x.value,0)},text:stock.length?'Anbar məlumatları hazırdır.':'Uyğun məhsul tapılmadı.',context:{periodLabel:period.label,periodFromKey:period.fromKey,periodToKey:period.toKey,previousPeriod,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
     }
-    const topMatch=q.match(/(?:ilk|top)\s*(\d+)/);
-    const limit=topMatch?Math.max(1,Math.min(100,Number(topMatch[1]))):(/en cox satilan|cox satilan/.test(q)?10:null);
-    // Sort by the metric requested: quantity by default, profit or received revenue when named.
+    const topMatch=q.match(/(?:ilk|top)\\s*(\\d+)/)||q.match(/(\\d+)\\s*(?:mehsul|mehsulu)/);
+    const limit=topMatch?Math.max(1,Math.min(100,Number(topMatch[1]))):(/en cox satilan|cox satilan|en az satilan|az satilan|en zeif satis|zeif satis/.test(q)?10:null);
+    // Rank products by the metric explicitly requested, including weakest performers.
     const sortMode=/menfeet|qazanc|profit/.test(q)?'profit':/dovriyye|daxilolma|gelir|pul/.test(q)?'gross':'quantity';
-    const sortedList=[...list].sort((a,b)=>b[sortMode]-a[sortMode]);
+    const ascending=/en az|az satilan|en zeif|zeif satis|en asagi|asagi menfeet|az menfeet|en az qazanc/.test(q);
+    const sortedList=[...list].sort((a,b)=>ascending?a[sortMode]-b[sortMode]:b[sortMode]-a[sortMode]);
     const visibleList=limit?sortedList.slice(0,limit):sortedList;
     const sourceLabel=effectiveChannel==='cash'?' · yalnız nağd satış':effectiveChannel==='birmarket'?' · yalnız Birmarket':'';
     const qualityNote=dataQuality.incompleteRecords
@@ -216,8 +225,9 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     const comparisonText=comparison
       ? `\n\nDövr müqayisəsi: ${comparison.previous.label} — ${money(comparison.previous.profit)} mənfəət; ${comparison.current.label} — ${money(comparison.current.profit)} mənfəət. Fərq: ${money(Math.abs(comparison.current.profit-comparison.previous.profit))}. ${comparison.current.profit>comparison.previous.profit?'Cari dövr daha çox mənfəət gətirib.':comparison.current.profit<comparison.previous.profit?'Əvvəlki dövr daha çox mənfəət gətirib.':'Hər iki dövrün mənfəəti eynidir.'}`
       : '';
+    const zeroSalesCount=weakSalesIntent?list.filter(r=>r.quantity===0).length:0;
     const summary=list.length
-      ? `\n\nNəticə: ${totals.quantity} ədəd məhsul, ${money(totals.gross)} faktiki daxilolma, ${money(totals.cost)} maya və ${money(totals.profit)} mənfəət.${qualityNote}${comparisonText}`
+      ? `\n\nNəticə: ${totals.quantity} ədəd məhsul, ${money(totals.gross)} faktiki daxilolma, ${money(totals.cost)} maya və ${money(totals.profit)} mənfəət.${weakSalesIntent?' Satış qeydi olmayan məhsul sayı: '+zeroSalesCount+'.':''}${qualityNote}${comparisonText}`
       : '\n\nBu dövr və seçim üzrə ödənişi təsdiqlənmiş satış tapılmadı.';
     return {kind:'sales',period:period.label,rows:visibleList,allRows:sortedList,totals,dataQuality,comparison,channelLabel:sourceLabel,text:(list.length?'Satış analizi hazırdır.':'Uyğun satış tapılmadı.')+summary,limit,sortMode,context:{periodLabel:period.label,periodFromKey:period.fromKey,periodToKey:period.toKey,previousPeriod,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
   }
@@ -255,7 +265,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       </div>
       {result.kind==='sales'&&result.comparison&&<div className="ai-period-comparison"><div><small>{result.comparison.previous.label}</small><b>{money(result.comparison.previous.profit)}</b><span>{result.comparison.previous.quantity} ədəd · mənfəət</span></div><div><small>{result.comparison.current.label}</small><b>{money(result.comparison.current.profit)}</b><span>{result.comparison.current.quantity} ədəd · mənfəət</span></div><p>Fərq: <b>{money(Math.abs(result.comparison.current.profit-result.comparison.previous.profit))}</b> · {result.comparison.current.profit>result.comparison.previous.profit?'Cari dövr öndədir':result.comparison.current.profit<result.comparison.previous.profit?'Əvvəlki dövr öndədir':'Nəticələr bərabərdir'}</p></div>}
       <div className="ai-table-heading"><div><b>{result.kind==='stock'?'Məhsul detalları':'Satışların detallı siyahısı'}</b><small>{displayedRows.length} sətir göstərilir</small></div>{result.allRows?.length>result.rows.length&&<button type="button" onClick={()=>setShowAllRows(v=>!v)}>{showAllRows?'İlk nəticələr':'Hamısını göstər'}</button>}</div>
-      <div className="tablewrap ai-tablewrap"><table><thead><tr>{result.kind==='stock'?<><th>Məhsul</th><th>Kateqoriya</th><th>Qalıq</th><th>Vahid maya</th><th>Ümumi maya</th></>:<><th>Məhsul</th><th>Kateqoriya</th><th>Satılan say</th><th>Ümumi maya</th><th>Faktiki daxilolma</th><th>Mənfəət</th></>}</tr></thead><tbody>{displayedRows.map(r=><tr key={r.id||r.name}><td><b>{r.name}</b></td><td>{r.category}</td>{result.kind==='stock'?<><td>{r.quantity}</td><td>{money(r.cost)}</td><td>{money(r.value)}</td></>:<><td>{r.quantity}</td><td>{money(r.cost)}</td><td>{money(r.gross)}</td><td className={r.profit>=0?'good':'bad'}>{money(r.profit)}</td></>}</tr>)}</tbody></table>{!result.rows.length&&<p className="empty">Bu sorğuya uyğun məlumat tapılmadı.</p>}</div>
+      <div className="tablewrap ai-tablewrap"><table><thead><tr>{result.kind==='stock'?<><th>Məhsul</th><th>Kateqoriya</th><th>Qalıq</th><th>Vahid maya</th><th>Ümumi maya</th></>:<><th>Məhsul</th><th>Kateqoriya</th><th>Satılan say</th><th>Orta alış</th><th>Orta satış</th><th>Ümumi maya</th><th>Faktiki daxilolma</th><th>Mənfəət</th><th>Anbar qalığı</th></>}</tr></thead><tbody>{displayedRows.map(r=><tr key={r.id||r.name}><td><b>{r.name}</b></td><td>{r.category}</td>{result.kind==='stock'?<><td>{r.quantity}</td><td>{money(r.cost)}</td><td>{money(r.value)}</td></>:<><td>{r.quantity}</td><td>{money(r.averageCost)}</td><td>{money(r.averageSale)}</td><td>{money(r.cost)}</td><td>{money(r.gross)}</td><td className={r.profit>=0?'good':'bad'}>{money(r.profit)}</td><td>{r.stockQty??'—'}</td></>}</tr>)}</tbody></table>{!result.rows.length&&<p className="empty">Bu sorğuya uyğun məlumat tapılmadı.</p>}</div>
       {result.kind==='sales'&&result.dataQuality?.incompleteRecords>0&&<div className="ai-quality-warning"><b>Məlumat keyfiyyəti xəbərdarlığı</b><span>{result.dataQuality.incompleteRecords} satış qeydində maliyyə məlumatı natamamdır. Bu qeydlər satılan sayda göstərilir, lakin maya, daxilolma və mənfəət cəmlərinə daxil edilmir. Natamam miqdar: {result.dataQuality.incompleteQuantity} ədəd. {result.dataQuality.unknownQuantityRecords>0?result.dataQuality.unknownQuantityRecords+' qeyddə miqdar da məlum deyil.':''}</span></div>}
       <p className="ai-disclaimer">Hesabat yalnız ödənişi təsdiqlənmiş satışlara əsaslanır. Birmarket üzrə təhvil edilmiş və ödənişi təsdiqlənmiş sifarişlər, nağd satışlarda isə ödəniş tarixi olan qeydlər hesablanır. Ləğv və gözləmədə olan satışlar daxil deyil. Maya və faktiki daxilolma çatışmayan qeydlər maliyyə cəmlərinə səssizcə sıfır kimi daxil edilmir.</p>
     </div>}
