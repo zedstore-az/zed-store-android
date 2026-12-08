@@ -2256,3 +2256,10 @@ button.primary,.primary{min-height:42px}
 
 
 .ai-forecast-tag{display:inline-flex;align-items:center;margin-left:5px;padding:3px 6px;border:1px solid #5277a8;border-radius:6px;background:#1b3654;color:#9dceff;font-size:8px;font-weight:800;letter-spacing:.35px;white-space:nowrap}
+
+/* Notification center: clear clickable destination without changing the system theme. */
+.notification-row{transition:background .16s ease,border-color .16s ease}
+.notification-row[role="button"]:hover{background:#f4f8ff;border-color:#cbdcf5}
+.notification-row[role="button"]:focus-visible{outline:3px solid #1765e833;outline-offset:2px}
+.notification-open-label{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;color:#1765e8;font-size:10px;font-weight:800}
+@media(max-width:600px){.notification-row{gap:8px!important}.notification-open-label{font-size:9px}}
