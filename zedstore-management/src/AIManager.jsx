@@ -206,7 +206,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     const comparison=isComparison&&previousPeriod&&period.fromKey&&period.toKey
       ? {previous:{label:previousPeriod.label,...summarizePeriod(previousPeriod.fromKey,previousPeriod.toKey)},current:{label:period.label,...summarizePeriod(period.fromKey,period.toKey)}}
       : null;
-    const potentialIntent=/(satis potensial|potensiali.*mehsul|stok.*ne vaxt bit|ne vaxt.*stok bit|nece gun.*stok|stok riski|satis sureti|satis tempi|tukenme proqnoz)/.test(q);
+    const potentialIntent=/(satis potensial|potensiali.*mehsul|stok.*ne vaxt bit|ne vaxt.*stok bit|nece gun.*stok|stok riski|satis sureti|satis tempi|tukenme proqnoz|hansi mehsul.*stok|stok.*risk|hansi mehsul.*tez satilir)/.test(q);
     if(potentialIntent){
       const today=dateKey(new Date());
       const todayDate=new Date(today+'T00:00:00Z');
@@ -241,7 +241,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       const growing=analysis.filter(x=>x.trend==='Artan'||x.trend==='Yeni satış').length;
       return {kind:'potential',period:'Son 30 gün · əvvəlki 30 günlə müqayisə',rows:analysis,allRows:analysis,totals:{quantity:analysis.reduce((n,x)=>n+x.recentQty,0),cost:urgent,gross:growing,profit:analysis.reduce((n,x)=>n+x.projectedProfit,0)},text:analysis.length?'Satış potensialı və stok riski analizi hazırdır. Son 30 gündə '+growing+' məhsulun satış tempi artıb və ya yeni satış qeydi var; '+urgent+' məhsulda yüksək stok riski müşahidə olunur. 30 günlük mənfəət proqnozu son 30 günün satış tempinə əsaslanan təxmini göstəricidir.':'Analiz üçün uyğun məhsul tapılmadı.',context:{periodLabel:'Son 30 gün',periodFromKey:currentKey,periodToKey:today,previousPeriod,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
     }
-    const purchaseIntent=/(alis plan|alis-plan|satinalma plan|satinalma|tedarik plan|yeniden al|stok yenile|stok tamamla|nece eded almal|ne qeder mehsul al|budce ile alis)/.test(q);
+    const purchaseIntent=/(alis plan|alis-plan|satinalma plan|satinalma|tedarik plan|yeniden al|stok yenile|stok tamamla|nece eded almal|ne qeder mehsul al|budce ile alis|stok sifaris|sifaris ucun ne al|hansi mehsuldan al)/.test(q);
     if(purchaseIntent){
       const today=dateKey(new Date());
       const todayDate=new Date(today+'T00:00:00Z');
@@ -295,7 +295,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       const text=allocated.length?'Ağıllı alış planı hazırdır. '+toBuy.length+' məhsul üzrə '+toBuy.reduce((sum,r)=>sum+r.recommended,0)+' ədəd alış tövsiyə olunur. '+(budgetLimit!==null?'Ayrılmış büdcə limiti '+money(budgetLimit)+', planlaşdırılan alış '+money(budget)+'.':'Məlum maya dəyərləri ilə təxmini alış büdcəsi '+money(budget)+'.')+(unfunded?' Büdcə və ya məlum maya məhdudiyyətinə görə '+unfunded+' ədəd əlavə tələbat qarşılanmır.':'')+(unknown?' '+unknown+' məhsulun alış maya dəyəri məlum deyil.':'')+' Tələbat son iki 30 günlük dövrün 70/30 çəkili ortalaması ilə qiymətləndirilib.':'Seçilmiş məhsullar üzrə ödənişli satış tarixçəsi tapılmadı.';
       return {kind:'purchase',period:'Son 30 gün + əvvəlki 30 gün · çəkili 30 günlük tələbat',rows:allocated,allRows:allocated,totals:{quantity:toBuy.reduce((sum,r)=>sum+r.recommended,0),cost:budget,gross:toBuy.length,profit:unknown},budgetLimit,text,context:{periodLabel:'Son 30 gün',periodFromKey:currentStart,periodToKey:today,previousPeriod,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
     }
-    const intent=/(stok|anbar|qalig|az qalan|bitmek uzre|bitmekte olan|nece gunluk stok)/.test(q)&&!/satilan mehsul|satis analizi|satilib/.test(q);
+    const intent=/(stok|anbar|qalig|az qalan|bitmek uzre|bitmekte olan|nece gunluk stok|anbarda ne var|stokda ne qeder|anbar qaligi)/.test(q)&&!/satilan mehsul|satis analizi|satilib/.test(q);
     if(intent){
       const today=dateKey(new Date());
       const since=new Date(today+'T00:00:00Z');since.setUTCDate(since.getUTCDate()-29);
@@ -314,7 +314,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       const lowCount=stock.filter(x=>['Stok bitib','Az stok','7 günə bitə bilər'].includes(x.status)).length;
       return {kind:'stock',period:period.label,rows:stock,allRows:stock,totals:{quantity:stock.reduce((n,x)=>n+x.quantity,0),cost:stock.reduce((n,x)=>n+x.value,0),netStockValue:stock.reduce((n,x)=>n+x.netStockValue,0),lowCount},text:stock.length?'Anbar analizi hazırdır. Son 30 günün ödənişi təsdiqlənmiş satış sürətinə əsasən stok riski hesablanıb. '+lowCount+' məhsulda stok xəbərdarlığı var.':'Uyğun məhsul tapılmadı.',context:{periodLabel:period.label,periodFromKey:period.fromKey,periodToKey:period.toKey,previousPeriod,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
     }
-    const trendIntent=/(trend|tendensiya|dinamika|aylar uzre|ayliq analiz|ayliq satis|artim|azalma|inkisaf)/.test(q);
+    const trendIntent=/(trend|tendensiya|dinamika|aylar uzre|ayliq analiz|ayliq satis|artim|azalma|inkisaf|son aylarin satis|aylarin muqayisesi)/.test(q);
     if(trendIntent){
       const now=new Date();
       const currentMonth=monthStart(now.getFullYear(),now.getMonth());
@@ -345,7 +345,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       const productLabel=hasProductIntent&&candidates.length?candidates.map(p=>p.name).slice(0,3).join(', '):'Bütün məhsullar';
       return {kind:'trend',period:'Son 6 ay',rows:months,allRows:months,totals,trendChange:change,text:'Son 6 ayın satış tendensiyası hazırdır. '+productLabel+'. Son ayın mənfəəti: '+money(latest.profit)+(change===null?'':' · əvvəlki aya nisbətən '+(change>0?'artım ':'dəyişiklik ')+change+'%')+'.',context:{periodLabel:'Son 6 ay',periodFromKey:months[0].id,periodToKey:keyOfDate(monthStart(now.getFullYear(),now.getMonth()+1)),previousPeriod,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
     }
-    const forecastIntent=/(proqnoz|proqnozu|gelecek ay|gelecek 30 gun|novbeti 30 gun|qarsidaki 30 gun|ne qeder sata bilerem|ne qeder menfeet elde ede bilerem)/.test(q);
+    const forecastIntent=/(proqnoz|proqnozu|gelecek ay|gelecek 30 gun|novbeti 30 gun|qarsidaki 30 gun|ne qeder sata bilerem|ne qeder menfeet elde ede bilerem|gelecekde ne qeder|satis gozləntisi|satis gozlentisi)/.test(q);
     if(forecastIntent){
       const now=new Date();
       const currentMonth=monthStart(now.getFullYear(),now.getMonth());
@@ -379,7 +379,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       const caveat=count<3?' Tarixçədə yalnız '+count+' ay üzrə satış qeydi var; proqnozun etibarlılığı aşağı ola bilər.':' Proqnoz son 3 tamamlanmış ayın sadə ortalamasına əsaslanır; zəmanətli nəticə deyil.';
       return {kind:'forecast',period:'Növbəti 30 gün · təxmini',rows,allRows:rows,totals,forecastHistory:history,text:'30 günlük satış proqnozu hazırdır: '+productLabel+'. Təxmini dövriyyə '+money(forecast.gross)+', mənfəət '+money(forecast.profit)+', satış miqdarı '+forecast.quantity+' ədəd.'+caveat,context:{periodLabel:'Növbəti 30 gün · təxmini',periodFromKey:null,periodToKey:null,previousPeriod,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
     }
-    const priceOptimizeIntent=/(qiymet.*(hesabla|goster|optimiz|artir|azalt|teklif)|zerersiz satis qiymeti|zerersiz qiymet|10 faiz menfeet|15 faiz menfeet|menfeet marjasi|menfeetli qiymet)/.test(q);
+    const priceOptimizeIntent=/(qiymet.*(hesabla|goster|optimiz|artir|azalt|teklif|nece qoy)|zerersiz satis qiymeti|zerersiz qiymet|10 faiz menfeet|15 faiz menfeet|menfeet marjasi|menfeetli qiymet|hansi qiymete satim)/.test(q);
     if(priceOptimizeIntent){
       const optimizeChannel=effectiveChannel==='cash'?'cash':'birmarket';
       const selected=hasProductIntent?candidates:allProducts;
