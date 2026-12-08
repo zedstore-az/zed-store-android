@@ -28,12 +28,12 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     return sales.filter(s=>!!s.paid_at&&(s.sale_channel==='cash'||successful.has(String(s.order_id))));
   },[sales,orders]);
 
-  function parsePeriod(q){
+  function parsePeriod(q,raw=''){
     const now=new Date(), thisMonth=monthStart(now.getFullYear(),now.getMonth());
     const make=(from,to,label)=>({fromKey:from?keyOfDate(from):null,toKey:to?keyOfDate(to):null,label});
     // Explicit calendar ranges: 01.10.2026–31.10.2026 or 2026-10-01 - 2026-10-31.
-    const dmy=[...q.matchAll(/(\\d{1,2})[.\\/](\\d{1,2})[.\\/](20\\d{2})/g)].map(m=>({y:Number(m[3]),m:Number(m[2])-1,d:Number(m[1])}));
-    const ymd=[...q.matchAll(/(20\\d{2})-(\\d{2})-(\\d{2})/g)].map(m=>({y:Number(m[1]),m:Number(m[2])-1,d:Number(m[3])}));
+    const dmy=[...raw.matchAll(/(\\d{1,2})[.\\/](\\d{1,2})[.\\/](20\\d{2})/g)].map(m=>({y:Number(m[3]),m:Number(m[2])-1,d:Number(m[1])}));
+    const ymd=[...raw.matchAll(/(20\\d{2})-(\\d{2})-(\\d{2})/g)].map(m=>({y:Number(m[1]),m:Number(m[2])-1,d:Number(m[3])}));
     const explicitDates=dmy.length?dmy:ymd;
     if(explicitDates.length>=2){const a=explicitDates[0],b=explicitDates[1];const from=new Date(Date.UTC(a.y,a.m,a.d));const to=new Date(Date.UTC(b.y,b.m,b.d+1));if(!Number.isNaN(from.getTime())&&!Number.isNaN(to.getTime())&&to>from)return make(from,to,String(a.d).padStart(2,'0')+'.'+String(a.m+1).padStart(2,'0')+'.'+a.y+' – '+String(b.d).padStart(2,'0')+'.'+String(b.m+1).padStart(2,'0')+'.'+b.y);}
     const todayKey=dateKey(now);
@@ -69,7 +69,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
   }
   function buildAnswer(raw){
     const q=norm(raw);
-    const period=parsePeriod(q);
+    const period=parsePeriod(q,raw);
     const allProducts=inventory.filter(Boolean);
     const stopWords=new Set(['bu','bir','ne','qeder','nece','dene','eded','satilib','satilan','satis','satishi','satisi','mehsul','mehsulu','mehsullar','mehsullari','kateqoriya','butun','hamisi','indiyə','indiyedek','qeder','indiyəqeder','buay','kecen','ay','ayinda','ayin','il','tarix','tarixde','hesabat','menfeet','maya','siyahi','siyahisi','goster','son','en','cox','az','daha','var','mi','mu','dur','dir','nece','hansi','hansilar','analiz','et','edin','etmisem','satmisam','almişam','almisam','yanvar','fevral','mart','aprel','may','iyun','iyul','avqust','avgust','sentyabr','oktyabr','noyabr','dekabr','nağd','nagd','birmarket','umumi','yekun','mebleg','qazanc']);
     const queryWords=q.split(' ').filter(w=>w.length>2&&!stopWords.has(w));
