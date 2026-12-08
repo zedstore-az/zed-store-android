@@ -62,9 +62,17 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       const key=String(s.product_id||norm(s.product_name));
       const row=grouped.get(key)||{id:key,name:s.product_name||inventory.find(p=>String(p.id)===String(s.product_id))?.name||'Məhsul',category:inventory.find(p=>String(p.id)===String(s.product_id))?.category||'—',quantity:0,cost:0,gross:0,payout:0,profit:0,records:0};
       const qty=moneyNumber(s.quantity);
-      row.quantity+=qty;row.cost+=moneyNumber(s.unit_cost)*qty;
-      row.gross+=moneyNumber(s.sale_channel==='cash'?s.customer_sale_price:s.birmarket_sale_price)*qty;
-      row.payout+=moneyNumber(s.transferred_amount)*qty;row.profit+=moneyNumber(s.net_profit);row.records+=1;
+      const unitCost=moneyNumber(s.unit_cost);
+      const receivedPerUnit=s.sale_channel==='cash'?moneyNumber(s.customer_sale_price):moneyNumber(s.transferred_amount);
+      row.quantity+=qty;
+      row.cost+=unitCost*qty;
+      // Turnover is the amount actually received: cash sale price for cash sales,
+      // Birmarket transferred amount for marketplace sales.
+      row.gross+=receivedPerUnit*qty;
+      row.payout+=receivedPerUnit*qty;
+      // Profit is calculated consistently from received amount minus cost.
+      row.profit+=(receivedPerUnit-unitCost)*qty;
+      row.records+=1;
       grouped.set(key,row);
     }
     const list=[...grouped.values()].sort((a,b)=>b.quantity-a.quantity);
