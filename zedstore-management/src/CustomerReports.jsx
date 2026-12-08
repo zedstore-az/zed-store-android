@@ -69,15 +69,15 @@ export function BusinessReportsPanel({sales=[],orders=[],products=[],purchases=[
  const [from,F]=useState(month+'-01'),[to,T]=useState(today);
  const inRange=d=>{const k=dayKey(d);return !!k&&(!from||k>=from)&&(!to||k<=to)};
  const successfulOrderIds=new Set(orders.filter(o=>o.delivery_status==='delivered'&&o.payment_status==='paid'&&!!o.paid_at).map(o=>o.id));
- const sold=adjustedSales.filter(s=>!!s.paid_at&&successfulOrderIds.has(s.order_id)&&inRange(s.paid_at||s.sold_at));
+ const sold=adjustedSales.filter(s=>!!s.paid_at&&(s.sale_channel==='cash'||successfulOrderIds.has(s.order_id))&&inRange(s.paid_at||s.sold_at));
  const dailyRows=sold.map(s=>({Tarix:date(s.paid_at||s.sold_at),Məhsul:s.product_name,Miqdar:Number(s.quantity||0),Dövriyyə:Number(s.transferred_amount||0)*Number(s.quantity||0),Mənfəət:Number(s.net_profit||0),Ödəniş:'Ödənilib'}));
  const successfulQuantity=sold.reduce((n,s)=>n+Number(s.quantity||0),0);
  const successfulCost=sold.reduce((n,s)=>n+Number(s.unit_cost||0)*Number(s.quantity||0),0);
- const successfulGross=sold.reduce((n,s)=>n+Number(s.birmarket_sale_price||0)*Number(s.quantity||0),0);
+ const successfulGross=sold.reduce((n,s)=>n+Number((s.sale_channel==='cash'?s.customer_sale_price:s.birmarket_sale_price)||0)*Number(s.quantity||0),0);
  const successfulPayout=sold.reduce((n,s)=>n+Number(s.transferred_amount||0)*Number(s.quantity||0),0);
  const successfulProfit=sold.reduce((n,s)=>n+Number(s.net_profit||0),0);
  const productMap=new Map(products.map(p=>[p.id,p]));
- const productGroups=[...sold.reduce((map,s)=>{const p=productMap.get(s.product_id)||{};const key=s.product_id||((s.product_name||'')+'|'+(p.sku||''));const row=map.get(key)||{name:s.product_name||p.name||'Məhsul',sku:p.sku||s.sku||'—',quantity:0,cost:0,gross:0,payout:0};const q=Number(s.quantity||0);row.quantity+=q;row.cost+=Number(s.unit_cost||0)*q;row.gross+=Number(s.birmarket_sale_price||0)*q;row.payout+=Number(s.transferred_amount||0)*q;map.set(key,row);return map},new Map()).values()].map(x=>({...x,unitCost:x.quantity?x.cost/x.quantity:0,unitSale:x.quantity?x.gross/x.quantity:0})).sort((a,b)=>b.quantity-a.quantity);
+ const productGroups=[...sold.reduce((map,s)=>{const p=productMap.get(s.product_id)||{};const key=s.product_id||((s.product_name||'')+'|'+(p.sku||''));const row=map.get(key)||{name:s.product_name||p.name||'Məhsul',sku:p.sku||s.sku||'—',quantity:0,cost:0,gross:0,payout:0};const q=Number(s.quantity||0);row.quantity+=q;row.cost+=Number(s.unit_cost||0)*q;row.gross+=Number((s.sale_channel==='cash'?s.customer_sale_price:s.birmarket_sale_price)||0)*q;row.payout+=Number(s.transferred_amount||0)*q;map.set(key,row);return map},new Map()).values()].map(x=>({...x,unitCost:x.quantity?x.cost/x.quantity:0,unitSale:x.quantity?x.gross/x.quantity:0})).sort((a,b)=>b.quantity-a.quantity);
  const expenses=financeEntries.filter(e=>e.entry_type==='expense'&&e.status==='paid'&&inRange(e.paid_at||e.created_at));
  const purchasesInRange=purchases.filter(p=>inRange(p.purchased_at)&&(!String(p.notes||'').startsWith('MQSNAP:')||products.some(item=>item.id===p.product_id)));
  const stockRows=products.map(p=>({Məhsul:p.name,SKU:p.sku||'',Kateqoriya:p.category||'',Qalıq:Number(p.stock_qty||0),Maya:Number(p.cost_price||0),Anbar_dəyəri:Number(p.stock_qty||0)*Number(p.cost_price||0)}));
@@ -136,7 +136,7 @@ export function MonthlyReportsPanel({orders=[],adjustedSales=[],products=[]}){
  const orderMap=new Map(orders.map(o=>[o.id,o]));
  const productMap=new Map(products.map(p=>[p.id,p]));
  const paidOrderIds=new Set(orders.filter(o=>o.delivery_status==='delivered'&&o.payment_status==='paid'&&!!o.paid_at).map(o=>o.id));
- const rows=adjustedSales.filter(s=>!!s.paid_at&&paidOrderIds.has(s.order_id)&&inSelected(s.paid_at)).map(s=>{
+ const rows=adjustedSales.filter(s=>!!s.paid_at&&(s.sale_channel==='cash'||paidOrderIds.has(s.order_id))&&inSelected(s.paid_at)).map(s=>{
   const quantity=Math.max(0,Number(s.quantity||0));
   const unitCost=Number(s.unit_cost||0);
   const unitSale=Math.max(0,Number(s.transferred_amount||0));
@@ -145,7 +145,7 @@ export function MonthlyReportsPanel({orders=[],adjustedSales=[],products=[]}){
   const totalProfit=Number(s.net_profit||0);
   const product=productMap.get(s.product_id)||{};
   const order=orderMap.get(s.order_id)||{};
-  const orderNumber=order.order_number||String(s.order_id||'').slice(0,8).toUpperCase();
+  const orderNumber=s.sale_channel==='cash'?(s.order_number||'Nağd satış'):(order.order_number||String(s.order_id||'').slice(0,8).toUpperCase());
   const image=product.image_urls?.[0]||product.image_url||s.product_image_url||'';
   return {id:s.id,orderNumber,product:s.product_name||product.name||'Məhsul',image,sku:product.sku||s.sku||'',quantity,unitCost,unitSale,unitProfit:quantity?totalProfit/quantity:0,totalCost,totalSale,totalProfit};
  }).filter(x=>x.quantity>0);
