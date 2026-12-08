@@ -224,9 +224,11 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
         const recentQty=sumQty(current),previousQty=sumQty(previous),stock=moneyNumber(p.stock_qty);
         const daily=recentQty/30;
         const days=daily>0?Math.round(stock/daily*10)/10:null;
-        const avgReceived= current.length?current.reduce((n,s)=>n+Number(s.sale_channel==='cash'?s.customer_sale_price:s.transferred_amount||0)*Number(s.quantity||0),0)/Math.max(1,recentQty):0;
-        const avgCost=current.length?current.reduce((n,s)=>n+Number(s.unit_cost||0)*Number(s.quantity||0),0)/Math.max(1,recentQty):moneyNumber(p.cost_price);
-        const unitProfit=avgReceived-avgCost;
+        const financialCurrent=current.filter(s=>hasNumber(s.quantity)&&Number(s.quantity)>0&&hasNumber(s.unit_cost)&&hasNumber(s.sale_channel==='cash'?s.customer_sale_price:s.transferred_amount));
+        const financialQty=sumQty(financialCurrent);
+        const avgReceived=financialQty?financialCurrent.reduce((n,s)=>n+Number(s.sale_channel==='cash'?s.customer_sale_price:s.transferred_amount)*Number(s.quantity),0)/financialQty:0;
+        const avgCost=financialQty?financialCurrent.reduce((n,s)=>n+Number(s.unit_cost)*Number(s.quantity),0)/financialQty:moneyNumber(p.cost_price);
+        const unitProfit=financialQty?avgReceived-avgCost:0;
         const change=previousQty>0?Math.round((recentQty-previousQty)/previousQty*100):null;
         const trend=previousQty===0?(recentQty>0?'Yeni satış':'Satış yoxdur'):change>=15?'Artan':change<=-15?'Azalan':'Sabit';
         const risk=stock<=0?'Stok bitib':days!==null&&days<=7?'Yüksək':days!==null&&days<=14?'Orta':days!==null&&days<=30?'Nəzarət':'Aşağı';
