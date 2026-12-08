@@ -102,7 +102,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     let candidates=exactProducts.length?exactProducts:
       categoryHits.length?categoryHits:
       bestScore?ranked.filter(x=>x.score>=Math.max(5,bestScore-8)).map(x=>x.p):allProducts;
-    const channelIntent=/\\b(nagd|nağd|cash)\\b/.test(q)?'cash':/birmarket|marketplace/.test(q)?'birmarket':null;
+    const channelIntent=/\b(nagd|nağd|cash)\b/.test(q)?'cash':/birmarket|marketplace/.test(q)?'birmarket':null;
     const rows=paidSales.filter(s=>{
       if(channelIntent==='cash'&&s.sale_channel!=='cash')return false;
       if(channelIntent==='birmarket'&&s.sale_channel==='cash')return false;
@@ -139,12 +139,12 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       const stock=candidates.map(p=>({name:p.name,category:p.category||'—',quantity:moneyNumber(p.stock_qty),cost:moneyNumber(p.cost_price),value:moneyNumber(p.stock_qty)*moneyNumber(p.cost_price)})).sort((a,b)=>b.quantity-a.quantity);
       return {kind:'stock',period:period.label,rows:stock,totals:{quantity:stock.reduce((n,x)=>n+x.quantity,0),cost:stock.reduce((n,x)=>n+x.value,0)},text:stock.length?'Anbar məlumatları hazırdır.':'Uyğun məhsul tapılmadı.'};
     }
-    const topMatch=q.match(/(?:ilk|top)\\s*(\\d+)/);
+    const topMatch=q.match(/(?:ilk|top)\s*(\d+)/);
     const limit=topMatch?Math.max(1,Math.min(100,Number(topMatch[1]))):(/en cox satilan|cox satilan/.test(q)?10:null);
     const visibleList=limit?list.slice(0,limit):list;
     const sourceLabel=channelIntent==='cash'?' · yalnız nağd satış':channelIntent==='birmarket'?' · yalnız Birmarket':'';
     const summary=list.length
-      ? `\\n\\nNəticə: ${totals.quantity} ədəd məhsul, ${money(totals.gross)} faktiki daxilolma, ${money(totals.cost)} maya və ${money(totals.profit)} mənfəət.`
+      ? `\n\nNəticə: ${totals.quantity} ədəd məhsul, ${money(totals.gross)} faktiki daxilolma, ${money(totals.cost)} maya və ${money(totals.profit)} mənfəət.`
       : '\\n\\nBu dövr və seçim üzrə ödənişi təsdiqlənmiş satış tapılmadı.';
     return {kind:'sales',period:period.label,rows:visibleList,allRows:list,totals,channelLabel:sourceLabel,text:(list.length?'Satış analizi hazırdır.':'Uyğun satış tapılmadı.')+summary,limit};
   }
