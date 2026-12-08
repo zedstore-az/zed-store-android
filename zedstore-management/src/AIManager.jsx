@@ -31,6 +31,17 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
   function parsePeriod(q){
     const now=new Date(), thisMonth=monthStart(now.getFullYear(),now.getMonth());
     const make=(from,to,label)=>({fromKey:from?keyOfDate(from):null,toKey:to?keyOfDate(to):null,label});
+    // Explicit calendar ranges: 01.10.2026–31.10.2026 or 2026-10-01 - 2026-10-31.
+    const dmy=[...q.matchAll(/(\\d{1,2})[.\\/](\\d{1,2})[.\\/](20\\d{2})/g)].map(m=>({y:Number(m[3]),m:Number(m[2])-1,d:Number(m[1])}));
+    const ymd=[...q.matchAll(/(20\\d{2})-(\\d{2})-(\\d{2})/g)].map(m=>({y:Number(m[1]),m:Number(m[2])-1,d:Number(m[3])}));
+    const explicitDates=dmy.length?dmy:ymd;
+    if(explicitDates.length>=2){const a=explicitDates[0],b=explicitDates[1];const from=new Date(Date.UTC(a.y,a.m,a.d));const to=new Date(Date.UTC(b.y,b.m,b.d+1));if(!Number.isNaN(from.getTime())&&!Number.isNaN(to.getTime())&&to>from)return make(from,to,String(a.d).padStart(2,'0')+'.'+String(a.m+1).padStart(2,'0')+'.'+a.y+' – '+String(b.d).padStart(2,'0')+'.'+String(b.m+1).padStart(2,'0')+'.'+b.y);}
+    const todayKey=dateKey(now);
+    const today=new Date(todayKey+'T00:00:00Z');
+    if(/\\b(bu gun|bugun)\\b/.test(q))return make(today,new Date(today.getTime()+86400000),'Bu gün');
+    if(/\\b(dunen|dun)\\b/.test(q))return make(new Date(today.getTime()-86400000),today,'Dünən');
+    const lastDays=q.match(/son (\\d+) gun/);
+    if(lastDays){const n=Math.max(1,Math.min(366,Number(lastDays[1])));return make(new Date(today.getTime()-(n-1)*86400000),new Date(today.getTime()+86400000),'Son '+n+' gün');}
     if(/butun dovr|indiy(e|ə) qeder|indiyedek|umumilikde|hamisi|tarixce|butun tarix/.test(q))return make(null,null,'Bütün dövr');
     if(/kecen il|oten il/.test(q))return make(new Date(now.getFullYear()-1,0,1),new Date(now.getFullYear(),0,1),'Keçən il');
     if(/bu il|cari il/.test(q))return make(new Date(now.getFullYear(),0,1),new Date(now.getFullYear()+1,0,1),'Bu il');
@@ -141,12 +152,15 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     }
     const topMatch=q.match(/(?:ilk|top)\s*(\d+)/);
     const limit=topMatch?Math.max(1,Math.min(100,Number(topMatch[1]))):(/en cox satilan|cox satilan/.test(q)?10:null);
-    const visibleList=limit?list.slice(0,limit):list;
+    // Sort by the metric requested: quantity by default, profit or received revenue when named.
+    const sortMode=/menfeet|qazanc|profit/.test(q)?'profit':/dovriyye|daxilolma|gelir|pul/.test(q)?'gross':'quantity';
+    const sortedList=[...list].sort((a,b)=>b[sortMode]-a[sortMode]);
+    const visibleList=limit?sortedList.slice(0,limit):sortedList;
     const sourceLabel=channelIntent==='cash'?' · yalnız nağd satış':channelIntent==='birmarket'?' · yalnız Birmarket':'';
     const summary=list.length
       ? `\n\nNəticə: ${totals.quantity} ədəd məhsul, ${money(totals.gross)} faktiki daxilolma, ${money(totals.cost)} maya və ${money(totals.profit)} mənfəət.`
       : '\n\nBu dövr və seçim üzrə ödənişi təsdiqlənmiş satış tapılmadı.';
-    return {kind:'sales',period:period.label,rows:visibleList,allRows:list,totals,channelLabel:sourceLabel,text:(list.length?'Satış analizi hazırdır.':'Uyğun satış tapılmadı.')+summary,limit};
+    return {kind:'sales',period:period.label,rows:visibleList,allRows:sortedList,totals,channelLabel:sourceLabel,text:(list.length?'Satış analizi hazırdır.':'Uyğun satış tapılmadı.')+summary,limit,sortMode};
   }
 
   function send(event){
