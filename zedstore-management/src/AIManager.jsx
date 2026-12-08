@@ -11,8 +11,8 @@ const dateKey = value => {
   const get=t=>parts.find(p=>p.type===t)?.value||'';
   return get('year')+'-'+get('month')+'-'+get('day');
 };
-const monthStart = (year,month) => new Date(year,month,1);
-const keyOfDate = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const monthStart = (year,month) => new Date(Date.UTC(year,month,1));
+const keyOfDate = d => d.toISOString().slice(0,10);
 const moneyNumber = value => Number(value || 0);
 
 export default function AIManager({ inventory = [], orders = [], sales = [] }) {
@@ -37,8 +37,22 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     if(recent){const n=Math.max(1,Math.min(60,Number(recent[1])));return make(monthStart(now.getFullYear(),now.getMonth()-n+1),monthStart(now.getFullYear(),now.getMonth()+1),'Son '+n+' ay');}
     if(/kecen ay|oten ay/.test(q))return make(monthStart(now.getFullYear(),now.getMonth()-1),thisMonth,'Keçən ay');
     if(/bu ay|cari ay/.test(q))return make(thisMonth,monthStart(now.getFullYear(),now.getMonth()+1),'Bu ay');
-    const yearMatch=q.match(/\b(20\d{2})\b/), year=yearMatch?Number(yearMatch[1]):now.getFullYear();
-    for(const [name,month] of Object.entries(monthNames)){if(new RegExp('(^| )'+name+'( |$)').test(q)){const from=monthStart(year,month);return make(from,monthStart(year,month+1),name[0].toLocaleUpperCase('az')+name.slice(1)+' '+year);}}
+    const yearMatch=q.match(/(?:^| )(20\d{2})(?: |$)/), year=yearMatch?Number(yearMatch[1]):now.getFullYear();
+    // Detect a named month as a standalone word or with an Azerbaijani suffix.
+    // Longest aliases are checked first so abbreviations cannot steal a match.
+    const monthTokens=q.split(' ').filter(Boolean);
+    const monthNamesByLength=Object.keys(monthNames).sort((a,b)=>b.length-a.length);
+    let matchedMonth=null;
+    for(const token of monthTokens){
+      const found=monthNamesByLength.find(name=>token===name||token.startsWith(name));
+      if(found){matchedMonth={name:found,month:monthNames[found]};break;}
+    }
+    if(matchedMonth){
+      const from=monthStart(year,matchedMonth.month);
+      const to=monthStart(year,matchedMonth.month+1);
+      const labels=['Yanvar','Fevral','Mart','Aprel','May','İyun','İyul','Avqust','Sentyabr','Oktyabr','Noyabr','Dekabr'];
+      return make(from,to,labels[matchedMonth.month]+' '+year);
+    }
     return make(null,null,'Bütün dövr');
   }
   function buildAnswer(raw){
