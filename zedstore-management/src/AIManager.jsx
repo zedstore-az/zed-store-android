@@ -250,7 +250,9 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       const previousEnd=keyOfDate(new Date(todayDate.getTime()-30*86400000));
       const budgetMatch=q.match(/(?:budce|limit)\s*(?:ile|:)?\s*(\d+(?:[.,]\d+)?)/)||q.match(/(\d+(?:[.,]\d+)?)\s*(?:azn|manat)/);
       const budgetLimit=budgetMatch?Math.max(0,Number(budgetMatch[1].replace(',','.'))):null;
-      const selected=hasProductIntent?candidates:allProducts;
+      // Purchase command words such as “alış planı” must not be mistaken for a product name.
+      // Only narrow the plan when an actual product name/SKU or category was identified.
+      const selected=exactProducts.length?exactProducts:categoryHits.length?categoryHits:allProducts;
       const plan=selected.map(p=>{
         const matching=paidSales.filter(s=>(String(s.product_id)===String(p.id)||norm(s.product_name)===norm(p.name))&&
           (effectiveChannel==='cash'?s.sale_channel==='cash':effectiveChannel==='birmarket'?s.sale_channel!=='cash':true));
