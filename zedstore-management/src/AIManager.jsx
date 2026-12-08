@@ -20,6 +20,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
   const [working,setWorking]=useState(false);
   const [result,setResult]=useState(null);
   const [showAllRows,setShowAllRows]=useState(false);
+  const [lastContext,setLastContext]=useState(null);
   const [messages,setMessages]=useState([{role:'assistant',text:'Salam! Mən ZED STORE AI analitik köməkçisiyəm. Satış, maya dəyəri, köçən məbləğ və mənfəəti real sistem məlumatlarından analiz edirəm. Sualını adi dildə yaz — məsələn, “2026-cı ilin oktyabrında neçə qulaqlıq satılıb?”'}]);
   const shortcuts=['Bu ayın satış yekunu','Keçən ay neçə qulaqlıq satılıb?','2026-cı ilin oktyabr satışları','Ən çox satılan 10 məhsul','Nağd satışları göstər'];
 
@@ -38,9 +39,9 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     if(explicitDates.length>=2){const a=explicitDates[0],b=explicitDates[1];const from=new Date(Date.UTC(a.y,a.m,a.d));const to=new Date(Date.UTC(b.y,b.m,b.d+1));if(!Number.isNaN(from.getTime())&&!Number.isNaN(to.getTime())&&to>from)return make(from,to,String(a.d).padStart(2,'0')+'.'+String(a.m+1).padStart(2,'0')+'.'+a.y+' – '+String(b.d).padStart(2,'0')+'.'+String(b.m+1).padStart(2,'0')+'.'+b.y);}
     const todayKey=dateKey(now);
     const today=new Date(todayKey+'T00:00:00Z');
-    if(/\\b(bu gun|bugun)\\b/.test(q))return make(today,new Date(today.getTime()+86400000),'Bu gün');
-    if(/\\b(dunen|dun)\\b/.test(q))return make(new Date(today.getTime()-86400000),today,'Dünən');
-    const lastDays=q.match(/son (\\d+) gun/);
+    if(/\b(bu gun|bugun)\b/.test(q))return make(today,new Date(today.getTime()+86400000),'Bu gün');
+    if(/\b(dunen|dun)\b/.test(q))return make(new Date(today.getTime()-86400000),today,'Dünən');
+    const lastDays=q.match(/son (\d+) gun/);
     if(lastDays){const n=Math.max(1,Math.min(366,Number(lastDays[1])));return make(new Date(today.getTime()-(n-1)*86400000),new Date(today.getTime()+86400000),'Son '+n+' gün');}
     if(/butun dovr|indiy(e|ə) qeder|indiyedek|umumilikde|hamisi|tarixce|butun tarix/.test(q))return make(null,null,'Bütün dövr');
     if(/kecen il|oten il/.test(q))return make(new Date(now.getFullYear()-1,0,1),new Date(now.getFullYear(),0,1),'Keçən il');
@@ -67,9 +68,15 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     }
     return make(null,null,'Bütün dövr');
   }
-  function buildAnswer(raw){
-    const q=norm(raw);
-    const period=parsePeriod(q,raw);
+  function buildAnswer(raw, priorContext=null){
+    const currentQ=norm(raw);
+    const hasNewPeriod=/(bu gun|bugun|dunen|dun|son \\d+ gun|son \\d+ ay|kecen ay|oten ay|bu ay|cari ay|bu il|cari il|kecen il|oten il|yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|avgust|sentyabr|oktyabr|noyabr|dekabr|20\\d{2}|\\d{1,2}[./]\\d{1,2}[./]20\\d{2})/.test(currentQ);
+    const periodPrompt=!hasNewPeriod&&priorContext?.periodLabel&&priorContext.periodLabel!=='Bütün dövr'?raw+' '+priorContext.periodLabel:raw;
+    const inheritedProducts=priorContext?.productNames?.length&&!priorContext.hasProductIntent?priorContext.productNames.join(' '):'';
+    const inheritedChannel=priorContext?.channelIntent&&!/nagd|cash|birmarket|marketplace/.test(currentQ)?(priorContext.channelIntent==='cash'?' nağd satış':' Birmarket satış'): '';
+    const effectiveRaw=[raw,inheritedProducts,inheritedChannel].filter(Boolean).join(' ');
+    const q=norm(effectiveRaw);
+    const period=parsePeriod(norm(periodPrompt),periodPrompt);
     const allProducts=inventory.filter(Boolean);
     const stopWords=new Set(['bu','bir','ne','qeder','nece','dene','eded','satilib','satilan','satis','satishi','satisi','mehsul','mehsulu','mehsullar','mehsullari','kateqoriya','butun','hamisi','indiyə','indiyedek','qeder','indiyəqeder','buay','kecen','ay','ayinda','ayin','il','tarix','tarixde','hesabat','menfeet','maya','siyahi','siyahisi','goster','son','en','cox','az','daha','var','mi','mu','dur','dir','nece','hansi','hansilar','analiz','et','edin','etmisem','satmisam','almişam','almisam','yanvar','fevral','mart','aprel','may','iyun','iyul','avqust','avgust','sentyabr','oktyabr','noyabr','dekabr','nağd','nagd','birmarket','umumi','yekun','mebleg','qazanc']);
     const queryWords=q.split(' ').filter(w=>w.length>2&&!stopWords.has(w));
@@ -115,8 +122,8 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       bestScore?ranked.filter(x=>x.score>=Math.max(5,bestScore-8)).map(x=>x.p):allProducts;
     const channelIntent=/\b(nagd|nağd|cash)\b/.test(q)?'cash':/birmarket|marketplace/.test(q)?'birmarket':null;
     const rows=paidSales.filter(s=>{
-      if(channelIntent==='cash'&&s.sale_channel!=='cash')return false;
-      if(channelIntent==='birmarket'&&s.sale_channel==='cash')return false;
+      if(effectiveChannel==='cash'&&s.sale_channel!=='cash')return false;
+      if(effectiveChannel==='birmarket'&&s.sale_channel==='cash')return false;
       const d=dateKey(s.sold_at||s.paid_at);if(period.fromKey&&(!d||d<period.fromKey||d>=period.toKey))return false;
       // A general request for the sold-products list must aggregate the sales ledger itself.
       // Do not require a matching current inventory row: a product may have been removed,
@@ -148,7 +155,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     const intent=/stok|anbar|qalig/.test(q)&&!/sat|satis|satilib|satilan/.test(q);
     if(intent){
       const stock=candidates.map(p=>({name:p.name,category:p.category||'—',quantity:moneyNumber(p.stock_qty),cost:moneyNumber(p.cost_price),value:moneyNumber(p.stock_qty)*moneyNumber(p.cost_price)})).sort((a,b)=>b.quantity-a.quantity);
-      return {kind:'stock',period:period.label,rows:stock,totals:{quantity:stock.reduce((n,x)=>n+x.quantity,0),cost:stock.reduce((n,x)=>n+x.value,0)},text:stock.length?'Anbar məlumatları hazırdır.':'Uyğun məhsul tapılmadı.'};
+      return {kind:'stock',period:period.label,rows:stock,allRows:stock,totals:{quantity:stock.reduce((n,x)=>n+x.quantity,0),cost:stock.reduce((n,x)=>n+x.value,0)},text:stock.length?'Anbar məlumatları hazırdır.':'Uyğun məhsul tapılmadı.',context:{periodLabel:period.label,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
     }
     const topMatch=q.match(/(?:ilk|top)\s*(\d+)/);
     const limit=topMatch?Math.max(1,Math.min(100,Number(topMatch[1]))):(/en cox satilan|cox satilan/.test(q)?10:null);
@@ -156,23 +163,24 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     const sortMode=/menfeet|qazanc|profit/.test(q)?'profit':/dovriyye|daxilolma|gelir|pul/.test(q)?'gross':'quantity';
     const sortedList=[...list].sort((a,b)=>b[sortMode]-a[sortMode]);
     const visibleList=limit?sortedList.slice(0,limit):sortedList;
-    const sourceLabel=channelIntent==='cash'?' · yalnız nağd satış':channelIntent==='birmarket'?' · yalnız Birmarket':'';
+    const effectiveChannel=channelIntent||(!/nagd|cash|birmarket|marketplace/.test(currentQ)?priorContext?.channelIntent:null);
+    const sourceLabel=effectiveChannel==='cash'?' · yalnız nağd satış':effectiveChannel==='birmarket'?' · yalnız Birmarket':'';
     const summary=list.length
       ? `\n\nNəticə: ${totals.quantity} ədəd məhsul, ${money(totals.gross)} faktiki daxilolma, ${money(totals.cost)} maya və ${money(totals.profit)} mənfəət.`
       : '\n\nBu dövr və seçim üzrə ödənişi təsdiqlənmiş satış tapılmadı.';
-    return {kind:'sales',period:period.label,rows:visibleList,allRows:sortedList,totals,channelLabel:sourceLabel,text:(list.length?'Satış analizi hazırdır.':'Uyğun satış tapılmadı.')+summary,limit,sortMode};
+    return {kind:'sales',period:period.label,rows:visibleList,allRows:sortedList,totals,channelLabel:sourceLabel,text:(list.length?'Satış analizi hazırdır.':'Uyğun satış tapılmadı.')+summary,limit,sortMode,context:{periodLabel:period.label,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
   }
 
   function send(event){
     event.preventDefault();const value=input.trim();if(!value||working)return;
     setWorking(true);setInput('');setMessages(prev=>[...prev,{role:'user',text:value}]);
-    try{const data=buildAnswer(value);setResult(data);setShowAllRows(false);setMessages(prev=>[...prev,{role:'assistant',text:data.text+' Dövr: '+data.period+(data.channelLabel||'')+'.'}]);}
+    try{const data=buildAnswer(value,lastContext);setResult(data);setShowAllRows(false);if(data.context)setLastContext(data.context);setMessages(prev=>[...prev,{role:'assistant',text:data.text+' Dövr: '+data.period+(data.channelLabel||'')+'.'+(lastContext?' Əvvəlki mövzunun uyğun konteksti saxlanıldı.':'')}]);}
     catch(error){setResult(null);setMessages(prev=>[...prev,{role:'assistant',text:'Məlumatı analiz edərkən xəta baş verdi. Zəhmət olmasa sorğunu bir daha yoxla.'}]);console.error('ZED STORE AI analysis failed',error);}
     finally{setWorking(false);}
   }
 
   const clearConversation=()=>{
-    setResult(null);setShowAllRows(false);
+    setResult(null);setShowAllRows(false);setLastContext(null);
     setMessages([{role:'assistant',text:'Yeni analizə başlayaq. Satış, maya, köçən məbləğ, mənfəət və anbar barədə sualını yaz.'}]);
   };
   const askShortcut=value=>{setInput(value);};
