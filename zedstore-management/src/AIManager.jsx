@@ -48,12 +48,17 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     const bestScore=ranked[0]?.score||0;
     let candidates=bestScore?ranked.filter(x=>x.score>=Math.max(5,bestScore-8)).map(x=>x.p):allProducts;
     const hasProductIntent=bestScore>0;
+    let categoryHits=[];
     if(!hasProductIntent&&queryWords.length){
-      const categoryHits=allProducts.filter(p=>queryWords.some(w=>norm(p.category).split(' ').some(t=>t===w)||norm(p.category).includes(w)));
+      categoryHits=allProducts.filter(p=>queryWords.some(w=>norm(p.category).split(' ').some(t=>t===w)||norm(p.category).includes(w)));
       if(categoryHits.length)candidates=categoryHits;
     }
     const rows=paidSales.filter(s=>{
       const d=dateOf(s.paid_at);if(period.from&&(!d||d<period.from||d>=period.to))return false;
+      // A general request for the sold-products list must aggregate the sales ledger itself.
+      // Do not require a matching current inventory row: a product may have been removed,
+      // renamed, or become inactive after it was sold.
+      if(!hasProductIntent&&!categoryHits.length)return true;
       if(!candidates.length)return false;
       return candidates.some(p=>String(p.id)===String(s.product_id)||norm(p.name)===norm(s.product_name));
     });
