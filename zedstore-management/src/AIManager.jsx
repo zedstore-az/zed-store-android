@@ -211,7 +211,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       const stock=candidates.map(p=>({name:p.name,category:p.category||'—',quantity:moneyNumber(p.stock_qty),cost:moneyNumber(p.cost_price),value:moneyNumber(p.stock_qty)*moneyNumber(p.cost_price)})).sort((a,b)=>b.quantity-a.quantity);
       return {kind:'stock',period:period.label,rows:stock,allRows:stock,totals:{quantity:stock.reduce((n,x)=>n+x.quantity,0),cost:stock.reduce((n,x)=>n+x.value,0)},text:stock.length?'Anbar məlumatları hazırdır.':'Uyğun məhsul tapılmadı.',context:{periodLabel:period.label,periodFromKey:period.fromKey,periodToKey:period.toKey,previousPeriod,productNames:candidates.map(p=>p.name).filter(Boolean),hasProductIntent,channelIntent:effectiveChannel}};
     }
-    const topMatch=q.match(/(?:ilk|top)\s*(\\d+)/)||q.match(/(\\d+)\s*(?:mehsul|mehsulu)/);
+    const topMatch=q.match(/(?:ilk|top)\s*(\d+)/)||q.match(/(\d+)\s*(?:mehsul|mehsulu)/);
     const limit=topMatch?Math.max(1,Math.min(100,Number(topMatch[1]))):(/en cox satilan|cox satilan|en az satilan|az satilan|en zeif satis|zeif satis/.test(q)?10:null);
     // Rank products by the metric explicitly requested, including weakest performers.
     const sortMode=/menfeet|qazanc|profit/.test(q)?'profit':/dovriyye|daxilolma|gelir|pul/.test(q)?'gross':'quantity';
