@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Bot, Send, Package, TrendingUp, MessageSquareText, CalendarDays, Search } from 'lucide-react';
+import { Bot, Send, Package, TrendingUp, MessageSquareText, CalendarDays, Search, Sparkles, RotateCcw, ChartNoAxesCombined, Wallet, Boxes } from 'lucide-react';
 
 const money = value => new Intl.NumberFormat('az-AZ', { style: 'currency', currency: 'AZN' }).format(Number(value || 0));
 const norm = value => String(value || '').toLocaleLowerCase('az-AZ').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g,'i').replace(/ə/g,'e').replace(/ş/g,'s').replace(/ç/g,'c').replace(/ğ/g,'g').replace(/ö/g,'o').replace(/ü/g,'u').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
@@ -19,8 +19,9 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
   const [input,setInput]=useState('');
   const [working,setWorking]=useState(false);
   const [result,setResult]=useState(null);
-  const [messages,setMessages]=useState([{role:'assistant',text:'Salam! Mən ZED STORE AI analitik köməkçisiyəm. Satış, maya dəyəri, mənfəət və məhsul siyahılarını real sistem məlumatları əsasında göstərə bilərəm. Məsələn: “Bu ay neçə ətir satılıb?”'}]);
-  const shortcuts=['İndiyə qədər nə qədər ətir satılıb?','Bu ay neçə ətir satılıb?','Keçən ay neçə qulaqlıq satılıb?','Oktyabr ayında satılan məhsulları göstər','Ən çox satılan 10 məhsul'];
+  const [showAllRows,setShowAllRows]=useState(false);
+  const [messages,setMessages]=useState([{role:'assistant',text:'Salam! Mən ZED STORE AI analitik köməkçisiyəm. Satış, maya dəyəri, köçən məbləğ və mənfəəti real sistem məlumatlarından analiz edirəm. Sualını adi dildə yaz — məsələn, “2026-cı ilin oktyabrında neçə qulaqlıq satılıb?”'}]);
+  const shortcuts=['Bu ayın satış yekunu','Keçən ay neçə qulaqlıq satılıb?','2026-cı ilin oktyabr satışları','Ən çox satılan 10 məhsul','Nağd satışları göstər'];
 
   const paidSales=useMemo(()=>{
     const successful=new Set(orders.filter(o=>o.delivery_status==='delivered'&&o.payment_status==='paid'&&!!o.paid_at).map(o=>String(o.id)));
@@ -59,7 +60,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     const q=norm(raw);
     const period=parsePeriod(q);
     const allProducts=inventory.filter(Boolean);
-    const stopWords=new Set(['bu','bir','ne','qeder','nece','denə','dene','eded','satilib','satilan','satis','satishi','satisi','mehsul','mehsulu','mehsullar','mehsullari','kateqoriya','butun','hamisi','indiyə','qeder','indiyəqeder','buay','kecen','ay','il','tarix','tarixde','hesabat','menfeet','maya','siyahi','siyahisi','goster','gostər','son','en','cox','az','daha','var','mi','mu','dur','dir','necə','hansi','hansilar','analiz','et','edin','etmisem','satmisam','almişam','almisam']);
+    const stopWords=new Set(['bu','bir','ne','qeder','nece','dene','eded','satilib','satilan','satis','satishi','satisi','mehsul','mehsulu','mehsullar','mehsullari','kateqoriya','butun','hamisi','indiyə','indiyedek','qeder','indiyəqeder','buay','kecen','ay','ayinda','ayin','il','tarix','tarixde','hesabat','menfeet','maya','siyahi','siyahisi','goster','son','en','cox','az','daha','var','mi','mu','dur','dir','nece','hansi','hansilar','analiz','et','edin','etmisem','satmisam','almişam','almisam','yanvar','fevral','mart','aprel','may','iyun','iyul','avqust','avgust','sentyabr','oktyabr','noyabr','dekabr','nağd','nagd','birmarket','umumi','yekun','mebleg','qazanc']);
     const queryWords=q.split(' ').filter(w=>w.length>2&&!stopWords.has(w));
     // Azerbaijani product/category words often appear with plural and case suffixes:
     // "ətirləri" -> "ətir", "qulaqlıqları" -> "qulaqlıq".
@@ -101,7 +102,10 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     let candidates=exactProducts.length?exactProducts:
       categoryHits.length?categoryHits:
       bestScore?ranked.filter(x=>x.score>=Math.max(5,bestScore-8)).map(x=>x.p):allProducts;
+    const channelIntent=/\\b(nagd|nağd|cash)\\b/.test(q)?'cash':/birmarket|marketplace/.test(q)?'birmarket':null;
     const rows=paidSales.filter(s=>{
+      if(channelIntent==='cash'&&s.sale_channel!=='cash')return false;
+      if(channelIntent==='birmarket'&&s.sale_channel==='cash')return false;
       const d=dateKey(s.sold_at||s.paid_at);if(period.fromKey&&(!d||d<period.fromKey||d>=period.toKey))return false;
       // A general request for the sold-products list must aggregate the sales ledger itself.
       // Do not require a matching current inventory row: a product may have been removed,
@@ -132,35 +136,54 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     const totals=list.reduce((a,r)=>({quantity:a.quantity+r.quantity,cost:a.cost+r.cost,gross:a.gross+r.gross,payout:a.payout+r.payout,profit:a.profit+r.profit}),{quantity:0,cost:0,gross:0,payout:0,profit:0});
     const intent=/stok|anbar|qalig/.test(q)&&!/sat|satis|satilib|satilan/.test(q);
     if(intent){
-      const stock=candidates.map(p=>({name:p.name,category:p.category||'—',quantity:moneyNumber(p.stock_qty),cost:moneyNumber(p.cost_price),value:moneyNumber(p.stock_qty)*moneyNumber(p.cost_price)}));
+      const stock=candidates.map(p=>({name:p.name,category:p.category||'—',quantity:moneyNumber(p.stock_qty),cost:moneyNumber(p.cost_price),value:moneyNumber(p.stock_qty)*moneyNumber(p.cost_price)})).sort((a,b)=>b.quantity-a.quantity);
       return {kind:'stock',period:period.label,rows:stock,totals:{quantity:stock.reduce((n,x)=>n+x.quantity,0),cost:stock.reduce((n,x)=>n+x.value,0)},text:stock.length?'Anbar məlumatları hazırdır.':'Uyğun məhsul tapılmadı.'};
     }
-    return {kind:'sales',period:period.label,rows:list,totals,text:list.length?'Sorğuya uyğun ödənişi təsdiqlənmiş satışlar tapıldı.':'Seçilmiş dövr və məhsul üzrə ödənişi təsdiqlənmiş satış qeydi tapılmadı.'};
+    const topMatch=q.match(/(?:ilk|top)\\s*(\\d+)/);
+    const limit=topMatch?Math.max(1,Math.min(100,Number(topMatch[1]))):(/en cox satilan|cox satilan/.test(q)?10:null);
+    const visibleList=limit?list.slice(0,limit):list;
+    const sourceLabel=channelIntent==='cash'?' · yalnız nağd satış':channelIntent==='birmarket'?' · yalnız Birmarket':'';
+    const summary=list.length
+      ? `\\n\\nNəticə: ${totals.quantity} ədəd məhsul, ${money(totals.gross)} faktiki daxilolma, ${money(totals.cost)} maya və ${money(totals.profit)} mənfəət.`
+      : '\\n\\nBu dövr və seçim üzrə ödənişi təsdiqlənmiş satış tapılmadı.';
+    return {kind:'sales',period:period.label,rows:visibleList,allRows:list,totals,channelLabel:sourceLabel,text:(list.length?'Satış analizi hazırdır.':'Uyğun satış tapılmadı.')+summary,limit};
   }
 
   function send(event){
     event.preventDefault();const value=input.trim();if(!value||working)return;
     setWorking(true);setInput('');setMessages(prev=>[...prev,{role:'user',text:value}]);
-    try{const data=buildAnswer(value);setResult(data);setMessages(prev=>[...prev,{role:'assistant',text:data.text+' Dövr: '+data.period+'.'}]);}
+    try{const data=buildAnswer(value);setResult(data);setShowAllRows(false);setMessages(prev=>[...prev,{role:'assistant',text:data.text+' Dövr: '+data.period+(data.channelLabel||'')+'.'}]);}
     catch(error){setResult(null);setMessages(prev=>[...prev,{role:'assistant',text:'Məlumatı analiz edərkən xəta baş verdi. Zəhmət olmasa sorğunu bir daha yoxla.'}]);console.error('ZED STORE AI analysis failed',error);}
     finally{setWorking(false);}
   }
 
+  const clearConversation=()=>{
+    setResult(null);setShowAllRows(false);
+    setMessages([{role:'assistant',text:'Yeni analizə başlayaq. Satış, maya, köçən məbləğ, mənfəət və anbar barədə sualını yaz.'}]);
+  };
+  const askShortcut=value=>{setInput(value);};
+  const displayedRows=result?(showAllRows?(result.allRows||result.rows):result.rows):[];
   return <section className="ai-manager">
-    <div className="ai-head"><span className="ai-avatar"><Bot/></span><div><h2>ZED STORE AI</h2><p>Real satış və anbar məlumatlarının analizi · yalnız oxu rejimi</p></div><span className="ai-status">Read-only</span></div>
-    <div className="ai-shortcuts">{shortcuts.map((s,i)=><button type="button" key={s} onClick={()=>setInput(s)}>{i===0?<Package/>:i===1?<CalendarDays/>:i===2?<TrendingUp/>:i===3?<Search/>:<TrendingUp/>}{s}</button>)}</div>
+    <div className="ai-head">
+      <span className="ai-avatar"><Bot/></span>
+      <div className="ai-head-copy"><div className="ai-title-line"><h2>ZED STORE AI</h2><span className="ai-version"><Sparkles size={11}/> ANALİTİK KÖMƏKÇİ</span></div><p>Satış və anbar məlumatları üzrə ağıllı analiz</p></div>
+      <span className="ai-status"><i/> Yalnız oxu</span>
+      <button type="button" className="ai-clear" onClick={clearConversation} title="Yeni söhbət"><RotateCcw size={15}/><span>Yeni söhbət</span></button>
+    </div>
+    <div className="ai-welcome-strip"><Sparkles size={16}/><span>Sualını sərbəst yaz. Tarix, məhsul, kateqoriya və satış kanalını birlikdə analiz edə bilərəm.</span></div>
+    <div className="ai-shortcuts">{shortcuts.map((s,i)=><button type="button" key={s} onClick={()=>askShortcut(s)}>{i===0?<ChartNoAxesCombined/>:i===1?<Package/>:i===2?<CalendarDays/>:i===3?<TrendingUp/>:<Wallet/>}{s}</button>)}</div>
     <div className="ai-messages" aria-live="polite">{messages.map((m,i)=><div className={'ai-message '+m.role} key={i}><span>{m.role==='assistant'?<Bot/>:<MessageSquareText/>}</span><p>{m.text}</p></div>)}</div>
     {result&&<div className="ai-result">
-      <div className="ai-result-heading"><div><h3>{result.kind==='stock'?'Anbar nəticələri':'Satış analizi'}</h3><small>{result.period} · {result.rows.length} məhsul</small></div></div>
+      <div className="ai-result-heading"><div><span className="ai-result-kicker">ANALİZ NƏTİCƏSİ</span><h3>{result.kind==='stock'?'Anbar üzrə hesabat':'Satış üzrə hesabat'}</h3><small>{result.period}{result.channelLabel||''} · {result.allRows?.length??result.rows.length} məhsul</small></div><span className="ai-result-icon">{result.kind==='stock'?<Boxes/>:<ChartNoAxesCombined/>}</span></div>
       <div className="ai-result-stats">
-        <div><small>{result.kind==='stock'?'Anbardakı say':'Satılan miqdar'}</small><b>{result.totals.quantity} ədəd</b></div>
-        <div><small>{result.kind==='stock'?'Anbarın maya dəyəri':'Ümumi maya'}</small><b>{money(result.totals.cost)}</b></div>
-        {result.kind==='sales'&&<><div><small>Ümumi satış</small><b>{money(result.totals.gross)}</b></div><div><small>Xalis mənfəət</small><b>{money(result.totals.profit)}</b></div></>}
+        <div className="ai-stat quantity"><span><Package/></span><small>{result.kind==='stock'?'Anbardakı say':'Satılan miqdar'}</small><b>{result.totals.quantity.toLocaleString('az-AZ')} <em>ədəd</em></b></div>
+        <div className="ai-stat cost"><span><Wallet/></span><small>{result.kind==='stock'?'Anbarın maya dəyəri':'Ümumi maya'}</small><b>{money(result.totals.cost)}</b></div>
+        {result.kind==='sales'&&<><div className="ai-stat revenue"><span><TrendingUp/></span><small>Faktiki daxilolma</small><b>{money(result.totals.gross)}</b></div><div className="ai-stat profit"><span><ChartNoAxesCombined/></span><small>Xalis mənfəət</small><b>{money(result.totals.profit)}</b></div></>}
       </div>
-      <div className="tablewrap"><table><thead><tr>{result.kind==='stock'?<><th>Məhsul</th><th>Kateqoriya</th><th>Qalıq</th><th>Vahid maya</th><th>Ümumi maya</th></>:<><th>Məhsul</th><th>Kateqoriya</th><th>Satılan say</th><th>Ümumi maya</th><th>Ümumi satış</th><th>Köçən məbləğ</th><th>Mənfəət</th></>}</tr></thead><tbody>{result.rows.map(r=><tr key={r.id||r.name}><td><b>{r.name}</b></td><td>{r.category}</td>{result.kind==='stock'?<><td>{r.quantity}</td><td>{money(r.cost)}</td><td>{money(r.value)}</td></>:<><td>{r.quantity}</td><td>{money(r.cost)}</td><td>{money(r.gross)}</td><td>{money(r.payout)}</td><td className={r.profit>=0?'good':'bad'}>{money(r.profit)}</td></>}</tr>)}</tbody></table>{!result.rows.length&&<p className="empty">Bu sorğuya uyğun məlumat tapılmadı.</p>}</div>
-      <p className="ai-disclaimer">Yalnız ödənişi təsdiqlənmiş satışlar hesablanır. Birmarket sifarişlərində təhvil edilmiş və ödənişi təsdiqlənmiş sifarişlər, nağd satışlarda isə paid_at qeydi olan satışlar nəzərə alınır. Ləğv və gözləmədə olan satışlar daxil deyil.</p>
+      <div className="ai-table-heading"><div><b>{result.kind==='stock'?'Məhsul detalları':'Satışların detallı siyahısı'}</b><small>{displayedRows.length} sətir göstərilir</small></div>{result.allRows?.length>result.rows.length&&<button type="button" onClick={()=>setShowAllRows(v=>!v)}>{showAllRows?'İlk nəticələr':'Hamısını göstər'}</button>}</div>
+      <div className="tablewrap ai-tablewrap"><table><thead><tr>{result.kind==='stock'?<><th>Məhsul</th><th>Kateqoriya</th><th>Qalıq</th><th>Vahid maya</th><th>Ümumi maya</th></>:<><th>Məhsul</th><th>Kateqoriya</th><th>Satılan say</th><th>Ümumi maya</th><th>Faktiki daxilolma</th><th>Mənfəət</th></>}</tr></thead><tbody>{displayedRows.map(r=><tr key={r.id||r.name}><td><b>{r.name}</b></td><td>{r.category}</td>{result.kind==='stock'?<><td>{r.quantity}</td><td>{money(r.cost)}</td><td>{money(r.value)}</td></>:<><td>{r.quantity}</td><td>{money(r.cost)}</td><td>{money(r.gross)}</td><td className={r.profit>=0?'good':'bad'}>{money(r.profit)}</td></>}</tr>)}</tbody></table>{!result.rows.length&&<p className="empty">Bu sorğuya uyğun məlumat tapılmadı.</p>}</div>
+      <p className="ai-disclaimer">Hesabat yalnız ödənişi təsdiqlənmiş satışlara əsaslanır. Birmarket üzrə təhvil edilmiş və ödənişi təsdiqlənmiş sifarişlər, nağd satışlarda isə ödəniş tarixi olan qeydlər hesablanır. Ləğv və gözləmədə olan satışlar daxil deyil.</p>
     </div>}
-    <form className="ai-compose" onSubmit={send}><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Məsələn: Oktyabr ayında neçə qulaqlıq satılıb?"/><button className="primary" type="submit" disabled={!input.trim()||working}><Send size={17}/>{working?'Analiz edilir...':'Soruş'}</button></form>
-    <p className="ai-disclaimer">Bu köməkçi yalnız məlumatları oxuyur və analiz edir. Məhsul, stok, sifariş, qiymət və ödəniş məlumatlarını dəyişmək imkanı yoxdur.</p>
-  </section>;
+    <form className="ai-compose" onSubmit={send}><span className="ai-compose-icon"><Sparkles/></span><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Məsələn: 2026-cı ilin oktyabrında neçə qulaqlıq satılıb?" aria-label="AI analitik köməkçiyə sual yaz"/><button className="primary" type="submit" disabled={!input.trim()||working}><Send size={17}/>{working?'Analiz edilir...':'Soruş'}</button></form>
+    <p className="ai-disclaimer ai-footer-note"><span><i/> Canlı sistem məlumatları</span><span>·</span><span>Yalnız oxu rejimi — məlumatlar dəyişdirilmir</span></p>
 }
