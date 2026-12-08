@@ -4,8 +4,15 @@ import { Bot, Send, Package, TrendingUp, MessageSquareText, CalendarDays, Search
 const money = value => new Intl.NumberFormat('az-AZ', { style: 'currency', currency: 'AZN' }).format(Number(value || 0));
 const norm = value => String(value || '').toLocaleLowerCase('az-AZ').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g,'i').replace(/ə/g,'e').replace(/ş/g,'s').replace(/ç/g,'c').replace(/ğ/g,'g').replace(/ö/g,'o').replace(/ü/g,'u').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
 const monthNames = {yanvar:0,yan:0,fevral:1,fev:1,mart:2,mar:2,aprel:3,apr:3,may:4,iyun:5,iyul:6,avqust:7,avgust:7,sentyabr:8,sen:8,oktyabr:9,okt:9,noyabr:10,dekabr:11};
-const dateOf = value => { if(!value)return null; const d=new Date(value); return Number.isNaN(d.getTime())?null:d; };
+const dateKey = value => {
+  if(!value)return '';
+  const d=new Date(value); if(Number.isNaN(d.getTime()))return '';
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Baku',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);
+  const get=t=>parts.find(p=>p.type===t)?.value||'';
+  return get('year')+'-'+get('month')+'-'+get('day');
+};
 const monthStart = (year,month) => new Date(year,month,1);
+const keyOfDate = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const moneyNumber = value => Number(value || 0);
 
 export default function AIManager({ inventory = [], orders = [], sales = [] }) {
@@ -21,15 +28,19 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
   },[sales,orders]);
 
   function parsePeriod(q){
-    const now=new Date();
-    if(/butun dovr|indiy(e|ə) qeder|indiyedek|umumilikde|hamisi|tarixce/.test(q))return {from:null,to:null,label:'Bütün dövr'};
-    if(/kecen ay|ot(en|ə)n ay/.test(q)){const d=monthStart(now.getFullYear(),now.getMonth()-1);return {from:d,to:monthStart(now.getFullYear(),now.getMonth()),label:'Keçən ay'};}
-    if(/bu ay|cari ay/.test(q)){const d=monthStart(now.getFullYear(),now.getMonth());return {from:d,to:monthStart(now.getFullYear(),now.getMonth()+1),label:'Bu ay'};}
-    const yearMatch=q.match(/\b(20\d{2})\b/);const year=yearMatch?Number(yearMatch[1]):now.getFullYear();
-    for(const [name,month] of Object.entries(monthNames)){if(q.includes(name)){const from=monthStart(year,month);return {from,to:monthStart(year,month+1),label:name[0].toLocaleUpperCase('az')+name.slice(1)+' '+year};}}
-    return {from:null,to:null,label:'Bütün dövr'};
+    const now=new Date(), thisMonth=monthStart(now.getFullYear(),now.getMonth());
+    const make=(from,to,label)=>({fromKey:from?keyOfDate(from):null,toKey:to?keyOfDate(to):null,label});
+    if(/butun dovr|indiy(e|ə) qeder|indiyedek|umumilikde|hamisi|tarixce|butun tarix/.test(q))return make(null,null,'Bütün dövr');
+    if(/kecen il|oten il/.test(q))return make(new Date(now.getFullYear()-1,0,1),new Date(now.getFullYear(),0,1),'Keçən il');
+    if(/bu il|cari il/.test(q))return make(new Date(now.getFullYear(),0,1),new Date(now.getFullYear()+1,0,1),'Bu il');
+    const recent=q.match(/son (\d+) ay/);
+    if(recent){const n=Math.max(1,Math.min(60,Number(recent[1])));return make(monthStart(now.getFullYear(),now.getMonth()-n+1),monthStart(now.getFullYear(),now.getMonth()+1),'Son '+n+' ay');}
+    if(/kecen ay|oten ay/.test(q))return make(monthStart(now.getFullYear(),now.getMonth()-1),thisMonth,'Keçən ay');
+    if(/bu ay|cari ay/.test(q))return make(thisMonth,monthStart(now.getFullYear(),now.getMonth()+1),'Bu ay');
+    const yearMatch=q.match(/\b(20\d{2})\b/), year=yearMatch?Number(yearMatch[1]):now.getFullYear();
+    for(const [name,month] of Object.entries(monthNames)){if(new RegExp('(^| )'+name+'( |$)').test(q)){const from=monthStart(year,month);return make(from,monthStart(year,month+1),name[0].toLocaleUpperCase('az')+name.slice(1)+' '+year);}}
+    return make(null,null,'Bütün dövr');
   }
-
   function buildAnswer(raw){
     const q=norm(raw);
     const period=parsePeriod(q);
@@ -54,7 +65,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       if(categoryHits.length)candidates=categoryHits;
     }
     const rows=paidSales.filter(s=>{
-      const d=dateOf(s.paid_at);if(period.from&&(!d||d<period.from||d>=period.to))return false;
+      const d=dateKey(s.sold_at||s.paid_at);if(period.fromKey&&(!d||d<period.fromKey||d>=period.toKey))return false;
       // A general request for the sold-products list must aggregate the sales ledger itself.
       // Do not require a matching current inventory row: a product may have been removed,
       // renamed, or become inactive after it was sold.
