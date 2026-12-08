@@ -186,5 +186,5 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     </div>}
     <form className="ai-compose" onSubmit={send}><span className="ai-compose-icon"><Sparkles/></span><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Məsələn: 2026-cı ilin oktyabrında neçə qulaqlıq satılıb?" aria-label="AI analitik köməkçiyə sual yaz"/><button className="primary" type="submit" disabled={!input.trim()||working}><Send size={17}/>{working?'Analiz edilir...':'Soruş'}</button></form>
     <p className="ai-disclaimer ai-footer-note"><span><i/> Canlı sistem məlumatları</span><span>·</span><span>Yalnız oxu rejimi — məlumatlar dəyişdirilmir</span></p>
-}
   </section>;
+}
