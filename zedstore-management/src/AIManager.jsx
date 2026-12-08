@@ -144,7 +144,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     const visibleList=limit?list.slice(0,limit):list;
     const sourceLabel=channelIntent==='cash'?' · yalnız nağd satış':channelIntent==='birmarket'?' · yalnız Birmarket':'';
     const summary=list.length
-      ? \`\n\nNəticə: \${totals.quantity} ədəd məhsul, \${money(totals.gross)} faktiki daxilolma, \${money(totals.cost)} maya və \${money(totals.profit)} mənfəət.\`
+      ? `\n\nNəticə: ${totals.quantity} ədəd məhsul, ${money(totals.gross)} faktiki daxilolma, ${money(totals.cost)} maya və ${money(totals.profit)} mənfəət.`
       : '\n\nBu dövr və seçim üzrə ödənişi təsdiqlənmiş satış tapılmadı.';
     return {kind:'sales',period:period.label,rows:visibleList,allRows:list,totals,channelLabel:sourceLabel,text:(list.length?'Satış analizi hazırdır.':'Uyğun satış tapılmadı.')+summary,limit};
   }
