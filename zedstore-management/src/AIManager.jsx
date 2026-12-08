@@ -70,9 +70,9 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
   }
   function buildAnswer(raw, priorContext=null){
     const currentQ=norm(raw);
-    const hasNewPeriod=/(bu gun|bugun|dunen|dun|son \\d+ gun|son \\d+ ay|kecen ay|oten ay|bu ay|cari ay|bu il|cari il|kecen il|oten il|yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|avgust|sentyabr|oktyabr|noyabr|dekabr|20\\d{2}|\\d{1,2}[./]\\d{1,2}[./]20\\d{2})/.test(currentQ);
+    const hasNewPeriod=/(bu gun|bugun|dunen|dun|son \d+ gun|son \d+ ay|kecen ay|oten ay|bu ay|cari ay|bu il|cari il|kecen il|oten il|yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|avgust|sentyabr|oktyabr|noyabr|dekabr|20\d{2}|\d{1,2}[./]\\d{1,2}[./]20\\d{2})/.test(currentQ);
     const periodPrompt=!hasNewPeriod&&priorContext?.periodLabel&&priorContext.periodLabel!=='Bütün dövr'?raw+' '+priorContext.periodLabel:raw;
-    const inheritedProducts=priorContext?.productNames?.length&&!priorContext.hasProductIntent?priorContext.productNames.join(' '):'';
+    const inheritedProducts=priorContext?.productNames?.length&&priorContext.hasProductIntent?priorContext.productNames.join(' '):'';
     const inheritedChannel=priorContext?.channelIntent&&!/nagd|cash|birmarket|marketplace/.test(currentQ)?(priorContext.channelIntent==='cash'?' nağd satış':' Birmarket satış'): '';
     const effectiveRaw=[raw,inheritedProducts,inheritedChannel].filter(Boolean).join(' ');
     const q=norm(effectiveRaw);
@@ -121,6 +121,7 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
       categoryHits.length?categoryHits:
       bestScore?ranked.filter(x=>x.score>=Math.max(5,bestScore-8)).map(x=>x.p):allProducts;
     const channelIntent=/\b(nagd|nağd|cash)\b/.test(q)?'cash':/birmarket|marketplace/.test(q)?'birmarket':null;
+    const effectiveChannel=channelIntent||(!/nagd|cash|birmarket|marketplace/.test(currentQ)?priorContext?.channelIntent:null);
     const rows=paidSales.filter(s=>{
       if(effectiveChannel==='cash'&&s.sale_channel!=='cash')return false;
       if(effectiveChannel==='birmarket'&&s.sale_channel==='cash')return false;
@@ -163,7 +164,6 @@ export default function AIManager({ inventory = [], orders = [], sales = [] }) {
     const sortMode=/menfeet|qazanc|profit/.test(q)?'profit':/dovriyye|daxilolma|gelir|pul/.test(q)?'gross':'quantity';
     const sortedList=[...list].sort((a,b)=>b[sortMode]-a[sortMode]);
     const visibleList=limit?sortedList.slice(0,limit):sortedList;
-    const effectiveChannel=channelIntent||(!/nagd|cash|birmarket|marketplace/.test(currentQ)?priorContext?.channelIntent:null);
     const sourceLabel=effectiveChannel==='cash'?' · yalnız nağd satış':effectiveChannel==='birmarket'?' · yalnız Birmarket':'';
     const summary=list.length
       ? `\n\nNəticə: ${totals.quantity} ədəd məhsul, ${money(totals.gross)} faktiki daxilolma, ${money(totals.cost)} maya və ${money(totals.profit)} mənfəət.`
