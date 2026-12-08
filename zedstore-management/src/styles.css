@@ -2253,3 +2253,6 @@ button.primary,.primary{min-height:42px}
 .ai-period-comparison p{grid-column:1/-1;margin:2px 2px 0;color:#c7d7ef;font-size:12px}
 .ai-period-comparison p b{color:#8fd9ff}
 @media(max-width:520px){.ai-period-comparison{gap:7px;padding:9px}.ai-period-comparison>div{padding:8px}.ai-period-comparison>div>b{font-size:15px}}
+
+
+.ai-forecast-tag{display:inline-flex;align-items:center;margin-left:5px;padding:3px 6px;border:1px solid #5277a8;border-radius:6px;background:#1b3654;color:#9dceff;font-size:8px;font-weight:800;letter-spacing:.35px;white-space:nowrap}
