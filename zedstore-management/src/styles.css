@@ -2263,3 +2263,11 @@ button.primary,.primary{min-height:42px}
 .notification-row[role="button"]:focus-visible{outline:3px solid #1765e833;outline-offset:2px}
 .notification-open-label{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;color:#1765e8;font-size:10px;font-weight:800}
 @media(max-width:600px){.notification-row{gap:8px!important}.notification-open-label{font-size:9px}}
+
+
+/* AI sales table product identity */
+.ai-product-cell{display:flex;align-items:center;gap:9px;min-width:190px;max-width:280px;white-space:normal}
+.ai-product-cell img,.ai-product-placeholder{width:38px;height:38px;min-width:38px;border-radius:8px;object-fit:cover;border:1px solid #405a78;background:#203550}
+.ai-product-placeholder{display:inline-flex;align-items:center;justify-content:center;color:#9eb8d5}
+.ai-product-cell b{line-height:1.35;overflow-wrap:anywhere}
+@media(max-width:720px){.ai-product-cell{min-width:170px;max-width:220px;gap:7px}.ai-product-cell img,.ai-product-placeholder{width:34px;height:34px;min-width:34px}}
