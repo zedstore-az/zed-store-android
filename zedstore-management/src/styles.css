@@ -2271,3 +2271,13 @@ button.primary,.primary{min-height:42px}
 .ai-product-placeholder{display:inline-flex;align-items:center;justify-content:center;color:#9eb8d5}
 .ai-product-cell b{line-height:1.35;overflow-wrap:anywhere}
 @media(max-width:720px){.ai-product-cell{min-width:170px;max-width:220px;gap:7px}.ai-product-cell img,.ai-product-placeholder{width:34px;height:34px;min-width:34px}}
+
+
+/* Cancellation return workflow */
+.cancel-return-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0 4px;padding:11px 12px;border:1px solid var(--border,#dce5f0);border-radius:11px;background:var(--surface-2,#f7f9fc)}
+.cancel-return-status{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:8px;font-size:11px;font-weight:800}
+.cancel-return-status.is-pending{background:#fff3df;color:#98601a;border:1px solid #f1d4a5}
+.cancel-return-status.is-returned{background:#e8f7ef;color:#16834b;border:1px solid #b8e5ca}
+.cancel-return-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 13px;font-size:12px}
+.cancel-return-date{color:var(--muted);font-size:10px}
+@media(max-width:600px){.cancel-return-row{align-items:stretch}.cancel-return-status{justify-content:center}.cancel-return-button{width:100%;min-height:40px}.cancel-return-date{width:100%}}
