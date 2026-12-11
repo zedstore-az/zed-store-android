@@ -2281,3 +2281,94 @@ button.primary,.primary{min-height:42px}
 .cancel-return-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 13px;font-size:12px}
 .cancel-return-date{color:var(--muted);font-size:10px}
 @media(max-width:600px){.cancel-return-row{align-items:stretch}.cancel-return-status{justify-content:center}.cancel-return-button{width:100%;min-height:40px}.cancel-return-date{width:100%}}
+
+
+/* Premium compact cancellation cards — scoped to the cancellation archive only */
+.cancellation-card-list{gap:12px}
+.cancellation-card-list .record-card{
+  grid-template-columns:148px minmax(0,1fr);
+  border:1px solid #314763;
+  border-radius:16px;
+  background:linear-gradient(145deg,#1c2b40 0%,#172438 100%);
+  box-shadow:0 8px 22px rgba(3,12,25,.22),inset 0 1px 0 rgba(255,255,255,.035);
+}
+.cancellation-card-list .record-card-media{
+  width:148px;min-height:148px;padding:9px;
+  background:linear-gradient(155deg,#233a56,#1b2b42);
+  border-right:1px solid #30455f;
+}
+.cancellation-card-list .record-card-media>img,
+.cancellation-card-list .record-card-placeholder{
+  width:100%;height:130px;min-height:130px;max-height:130px;
+  object-fit:contain;border-radius:10px;background:#f7f9fc;
+}
+.cancellation-card-list .record-card-status{left:8px;right:auto;bottom:8px}
+.cancellation-card-list .record-card-body{padding:13px 15px;gap:0}
+.cancellation-card-list .record-card-heading{align-items:center;padding-bottom:9px;border-bottom:1px solid #30435b}
+.cancellation-card-list .record-card-heading h3{color:#f3f7ff;font-size:14px}
+.cancellation-card-list .record-card-heading small,
+.cancellation-card-list .record-card-details small{color:#91a7c1}
+.cancellation-card-list .record-card-quantity{padding:6px 9px;border:1px solid #415d7d;border-radius:9px;background:#263d59;color:#d8eaff;font-size:11px}
+.cancellation-card-list .record-card-product-title{margin:9px 0 0;padding-bottom:9px;border-bottom:1px solid #30435b;color:#e6eef9;font-size:13px}
+.cancellation-card-list .record-card-details{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;padding:10px 0 0;margin:0;border:0;
+}
+.cancellation-card-list .record-card-details>div{
+  padding:8px 9px;border:1px solid rgba(117,147,181,.12);border-radius:9px;
+  background:rgba(8,20,37,.27);
+}
+.cancellation-card-list .record-card-details b{color:#dce7f5;font-size:10px;line-height:1.45}
+.cancellation-card-list .cancel-return-row{
+  display:flex;align-items:center;justify-content:space-between;gap:9px;
+  margin:10px 0 0;padding:9px 10px;border:1px solid #354d69;border-radius:11px;
+  background:linear-gradient(135deg,#17283e,#1b3049);
+}
+.cancellation-card-list .cancel-return-status{padding:6px 9px;border-radius:8px;font-size:10px;line-height:1.25}
+.cancellation-card-list .cancel-return-status.is-pending{
+  border-color:#735b35;background:#392f25;color:#f2c987;
+}
+.cancellation-card-list .cancel-return-status.is-returned{
+  border-color:#28634f;background:#183b35;color:#8ce0bd;
+}
+.cancellation-card-list .cancel-return-button{
+  flex:0 0 auto;width:auto;min-height:35px;padding:7px 13px;
+  border:1px solid #3e9bf1;border-radius:9px;
+  background:linear-gradient(110deg,#1766d9,#258eea);
+  color:#fff;font-size:11px;font-weight:800;
+  box-shadow:0 5px 13px rgba(15,102,213,.22);
+}
+.cancellation-card-list .cancel-return-button:disabled{opacity:.55}
+.cancellation-card-list .cancel-return-date{color:#91cbb4;font-size:9px}
+.cancellation-card-list .cancel-order-more{margin-top:8px;border-top:1px solid #30435b;color:#c9d8e9}
+.cancellation-card-list .cancel-order-more summary{padding:9px 2px;color:#b9d7f6;font-size:10px}
+.cancellation-card-list .cancel-order-more-hint{color:#829ab6}
+.cancellation-card-list .cancel-order-more-grid>div{
+  padding:8px;border:1px solid #2b405a;border-radius:8px;background:#142238
+}
+.cancellation-card-list .cancel-order-more-grid small{color:#8fa6c0}
+.cancellation-card-list .cancel-order-more-grid b{color:#dce7f5}
+@media(max-width:680px){
+  .cancellation-card-list{gap:10px}
+  .cancellation-card-list .record-card{grid-template-columns:minmax(0,1fr)}
+  .cancellation-card-list .record-card-media{
+    width:100%;min-height:0;height:156px;padding:9px;
+    border-right:0;border-bottom:1px solid #30455f;
+  }
+  .cancellation-card-list .record-card-media>img,
+  .cancellation-card-list .record-card-placeholder{
+    width:auto;max-width:100%;height:138px;min-height:138px;max-height:138px;
+  }
+  .cancellation-card-list .record-card-body{padding:11px 12px}
+  .cancellation-card-list .record-card-details{gap:7px}
+  .cancellation-card-list .record-card-details>div{padding:7px 8px}
+  .cancellation-card-list .cancel-return-row{gap:8px;padding:8px}
+  .cancellation-card-list .cancel-return-status{flex:1 1 auto}
+  .cancellation-card-list .cancel-return-button{min-height:37px;padding:7px 11px}
+}
+@media(max-width:380px){
+  .cancellation-card-list .record-card-details{grid-template-columns:minmax(0,1fr)}
+  .cancellation-card-list .cancel-return-row{align-items:stretch;flex-direction:column}
+  .cancellation-card-list .cancel-return-status{justify-content:center;text-align:center}
+  .cancellation-card-list .cancel-return-button{width:100%}
+}
