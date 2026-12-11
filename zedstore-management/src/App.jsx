@@ -602,7 +602,7 @@ function App(){
  }finally{B(false)}
 }
  async function status(x,s){if(s===x.delivery_status)return;if(s==='cancelled'){CT(x);CR('');return}const patch={delivery_status:s};if(s==='delivered'){patch.payment_status='unpaid';patch.paid_at=null}const r=await sb.from('orders').update(patch).eq('id',x.id);if(r.error)say(r.error.message);else{say(s==='delivered'?'Sifariş təhvil verildi və Satışlar bölməsinə keçirildi':'Sifariş statusu yeniləndi');load()}}
- async function confirmCancellation(e){e.preventDefault();if(!cancelTarget)return;const reason=cancelReason.trim();if(!reason)return say('Ləğv səbəbini mütləq qeyd et');B(true);const r=await sb.from('orders').update({delivery_status:'cancelled',cancelled_by:'ZED STORE',cancellation_reason:reason}).eq('id',cancelTarget.id);if(r.error)say('Ləğv etmək olmadı: '+r.error.message);else{say('Sifariş ləğv edildi, stok bərpa olundu və arxivə yazıldı');CT(null);CR('');load()}B(false)}
+ async function confirmCancellation(e){e.preventDefault();if(!cancelTarget)return;const reason=cancelReason.trim();if(!reason)return say('Ləğv səbəbini mütləq qeyd et');B(true);const r=await sb.from('orders').update({delivery_status:'cancelled',cancelled_by:'ZED STORE',cancellation_reason:reason}).eq('id',cancelTarget.id);if(r.error)say('Ləğv etmək olmadı: '+r.error.message);else{say('Sifariş ləğv edildi. Məhsulun anbara qaytarılması təsdiq gözləyir.');CT(null);CR('');load()}B(false)}
  async function markCancellationReturned(row){
   if(!row?.id||row.return_status==='returned'||busy)return;
   B(true);
