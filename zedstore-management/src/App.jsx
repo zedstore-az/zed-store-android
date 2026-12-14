@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
 import {createClient} from '@supabase/supabase-js';
 import BIRM_CATEGORIES from './data/birmarketCategories.json';
 import {LayoutDashboard,Boxes,ShoppingCart,BadgeDollarSign,Calculator,Ban,ChartNoAxesCombined,Settings,LogOut,Plus,Search,RefreshCw,ArrowDownToLine,Pencil,Trash2,X,CheckCircle2,Wallet,TrendingUp,AlertTriangle,CalendarDays,Menu,Bot,Bell,History,ScanBarcode,Camera,RotateCcw,FileText,Users,MessageSquareText,Moon,Sun,ExternalLink} from 'lucide-react';
@@ -185,37 +186,72 @@ function Login({recoveryRequested=false}){
  </form></div>
 }function Modal({title,close,children}){return <div className="shade" onClick={e=>e.target===e.currentTarget&&close()}><section className="modal"><header><b>{title}</b><button onClick={close}><X/></button></header>{children}</section></div>}
 function BarcodeCameraModal({onDetected,close}){
- const video=useRef(null),stream=useRef(null),frame=useRef(0),detector=useRef(null),busy=useRef(false);
+ const video=useRef(null),stream=useRef(null),frame=useRef(0),detector=useRef(null),busy=useRef(false),mountedRef=useRef(true);
  const [error,setError]=useState(''),[active,setActive]=useState(false);
  useEffect(()=>{
   let mounted=true;
+  mountedRef.current=true;
+  const stopCamera=()=>{
+   cancelAnimationFrame(frame.current);
+   if(stream.current)stream.current.getTracks().forEach(track=>track.stop());
+   stream.current=null;
+   if(video.current)video.current.srcObject=null;
+  };
   async function start(){
    try{
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('Kamera bu brauzerdə əlçatan deyil. Saytı HTTPS ilə aç.');
-    if(!('BarcodeDetector' in window))throw new Error('Bu brauzer canlı barkod oxumağı dəstəkləmir. Chrome-un yenilənmiş versiyasından istifadə et və ya fiziki skaner ilə daxil et.');
+    if(!('BarcodeDetector' in window))throw new Error('Bu brauzer canlı barkod oxumağı dəstəkləmir. Chrome-u yenilə və ya fiziki skaner ilə daxil et.');
     const supported=await window.BarcodeDetector.getSupportedFormats();
     const formats=['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf'].filter(x=>supported.includes(x));
     if(!formats.length)throw new Error('Bu kamerada dəstəklənən barkod formatı tapılmadı.');
     detector.current=new window.BarcodeDetector({formats});
-    stream.current=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+    const media=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+    if(!mounted){media.getTracks().forEach(track=>track.stop());return;}
+    stream.current=media;
+    if(!video.current){stopCamera();return;}
+    video.current.srcObject=media;
+    await video.current.play();
     if(!mounted)return;
-    if(video.current){video.current.srcObject=stream.current;await video.current.play();setActive(true)}
+    setActive(true);
     const scan=async()=>{
      if(!mounted||!video.current||!stream.current)return;
      if(!busy.current&&video.current.readyState>=2){
       busy.current=true;
-      try{const found=await detector.current.detect(video.current);if(found?.length){const value=String(found[0].rawValue||'').trim();if(value){onDetected(value);return}}}catch{}
+      try{
+       const found=await detector.current.detect(video.current);
+       if(found?.length){
+        const value=String(found[0].rawValue||'').trim();
+        if(value){stopCamera();onDetected(value);return;}
+       }
+      }catch{}
       busy.current=false;
      }
      frame.current=requestAnimationFrame(scan);
     };
     frame.current=requestAnimationFrame(scan);
-   }catch(e){if(mounted)setError(e?.name==='NotAllowedError'?'Kamera icazəsi verilməyib. Telefon ayarlarından brauzerə kamera icazəsi ver.':e?.message||'Kamera açıla bilmədi.')}
+   }catch(e){
+    if(mounted)setError(e?.name==='NotAllowedError'?'Kamera icazəsi verilməyib. Telefon ayarlarından brauzerə kamera icazəsi ver.':e?.name==='NotFoundError'?'Cihazda kamera tapılmadı.':e?.message||'Kamera açıla bilmədi.');
+   }
   }
   start();
-  return()=>{mounted=false;cancelAnimationFrame(frame.current);if(stream.current)stream.current.getTracks().forEach(track=>track.stop());stream.current=null};
- },[]);
- return <div className="shade" onClick={close}><section className="modal" style={{maxWidth:520}} onClick={e=>e.stopPropagation()}><header><b>Barkod scan et</b><button type="button" onClick={close}><X/></button></header><div style={{padding:14}}><video ref={video} playsInline muted autoPlay style={{display:active?'block':'none',width:'100%',maxHeight:300,objectFit:'cover',borderRadius:10,background:'#111'}}/><div style={{fontSize:13,color:'var(--muted)',marginTop:8}}>Barkodu kameraya yaxınlaşdır və çərçivədə saxla. Oxunan kimi avtomatik əlavə olunacaq.</div>{error&&<div role="alert" style={{marginTop:12,padding:12,borderRadius:8,background:'var(--surface-2,#f3f4f6)',fontSize:13}}>{error}</div>}</div></section></div>;
+  return()=>{mounted=false;mountedRef.current=false;stopCamera();};
+ },[onDetected]);
+ const overlay=<div role="dialog" aria-modal="true" aria-label="Barkod skaneri" onClick={e=>e.target===e.currentTarget&&close()} style={{position:'fixed',inset:0,zIndex:10000,background:'#050b14',display:'flex',flexDirection:'column',color:'#fff',overflow:'hidden',height:'100dvh',width:'100vw'}}>
+  <div style={{position:'absolute',inset:0,display:'flex',alignItems:'center',justifyContent:'center',background:'#050b14'}}>
+   <video ref={video} playsInline muted autoPlay style={{display:'block',width:'100%',height:'100%',objectFit:'contain',background:'#050b14'}}/>
+   {!active&&!error&&<div style={{position:'absolute',inset:0,display:'grid',placeItems:'center',color:'#fff',fontSize:14}}>Kamera açılır...</div>}
+   {active&&<div aria-hidden="true" style={{position:'absolute',width:'min(78vw,440px)',height:'min(30vw,150px)',border:'2px solid #35d39a',borderRadius:16,boxShadow:'0 0 0 9999px #0005',pointerEvents:'none'}}/>}
+  </div>
+  <header style={{position:'relative',zIndex:2,display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,padding:'max(16px,env(safe-area-inset-top)) 16px 14px',background:'linear-gradient(#050b14dd,transparent)'}}>
+   <div><b style={{fontSize:16}}>Barkod skaneri</b><div style={{fontSize:12,color:'#c2ccda',marginTop:4}}>Arxa kamera · Canlı görüntü</div></div>
+   <button type="button" onClick={close} aria-label="Kameranı bağla" style={{border:0,borderRadius:12,width:42,height:42,background:'#ffffff20',color:'#fff',fontSize:25,cursor:'pointer'}}>×</button>
+  </header>
+  <div style={{position:'relative',zIndex:2,marginTop:'auto',padding:'28px 18px max(22px,env(safe-area-inset-bottom))',textAlign:'center',background:'linear-gradient(transparent,#050b14ee)'}}>
+   {error?<div role="alert" style={{padding:14,borderRadius:12,background:'#7f1d1d',color:'#fff',fontSize:13,lineHeight:1.5}}>{error}</div>:<div style={{fontSize:13,lineHeight:1.6,color:'#fff'}}>Barkodu yaşıl çərçivənin içinə gətir. Kamera görüntüsü burada canlı görünəcək və kod oxunan kimi sahəyə əlavə ediləcək.</div>}
+   {!active&&error&&<button type="button" onClick={close} style={{marginTop:14,border:0,borderRadius:10,padding:'11px 18px',background:'#fff',color:'#111827',fontWeight:700}}>Bağla</button>}
+  </div>
+ </div>;
+ return createPortal(overlay,document.body);
 }
 function playPremiumSmsChime(ctx){
   const now=ctx.currentTime;
