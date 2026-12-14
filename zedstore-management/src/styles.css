@@ -2404,3 +2404,14 @@ button.primary,.primary{min-height:42px}
 :root[data-theme="dark"] .stock-filter-row select{background:#20262e;border-color:#39424e;color:#dce5ef}
 @media(max-width:760px){.stock-filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}.stock-filter-footer{gap:6px}}
 @media(max-width:390px){.stock-filter-row select{font-size:10px;padding:7px 6px}}
+
+.stock-value-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:0 0 17px}
+.stock-value-grid article{display:flex;flex-direction:column;gap:6px;min-width:0;padding:14px 16px;border:1px solid #dce8e9;border-radius:13px;background:linear-gradient(145deg,#f7fcfb,#edf7f5);box-shadow:0 2px 9px rgba(20,35,55,.035)}
+.stock-value-grid small{color:#68858a;font-size:10px;font-weight:700}
+.stock-value-grid b{color:#145b55;font:800 20px Manrope;letter-spacing:-.3px}
+.stock-value-grid span{color:#7b9698;font-size:9px}
+:root[data-theme="dark"] .stock-value-grid article{background:linear-gradient(145deg,#202f33,#202b32);border-color:#35484a;box-shadow:none}
+:root[data-theme="dark"] .stock-value-grid small,:root[data-theme="dark"] .stock-value-grid span{color:#9bb7b6}
+:root[data-theme="dark"] .stock-value-grid b{color:#7de0c0}
+@media(max-width:900px){.stock-value-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.stock-value-grid b{font-size:17px}}
+@media(max-width:600px){.stock-value-grid{grid-template-columns:1fr;gap:8px}.stock-value-grid article{padding:11px 13px}.stock-value-grid b{font-size:18px}}
