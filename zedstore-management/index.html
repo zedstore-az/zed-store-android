@@ -1,18 +1,23 @@
 <!doctype html>
 <html lang="az">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0757ed" />
-    <link rel="icon" type="image/png" href="/zed-store-icon.svg" />
-    <link rel="apple-touch-icon" href="/zed-store-icon.svg" />
-    <meta name="description" content="ZED STORE — anbar, sifariş, satış və maliyyə idarəetməsi" />
-    <title>ZED STORE | İdarəetmə sistemi</title>
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#0757ed" />
+<link rel="icon" type="image/png" href="/zed-store-icon.svg" />
+<link rel="apple-touch-icon" href="/zed-store-icon.svg" />
+<meta name="description" content="ZED STORE — anbar, sifariş, satış və maliyyə idarəetməsi" />
+<title>ZED STORE | İdarəetmə sistemi</title>
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<style>html,body{margin:0;min-height:100%;background:#030914}#root{min-height:100vh}.boot-fallback{min-height:100vh;display:grid;place-content:center;text-align:center;padding:24px;box-sizing:border-box;color:#dbeafe;font:14px Arial,sans-serif}.boot-fallback p{color:#93a4ba}.boot-fallback button{margin:12px auto 0;padding:11px 18px;border:0;border-radius:9px;background:#1677ff;color:#fff;font-weight:700}</style>
+</head>
+<body>
+<div id="root"><div class="boot-fallback"><strong>ZED STORE</strong><p>İdarəetmə sistemi yüklənir...</p></div></div>
+<script>
+window.setTimeout(function(){var root=document.getElementById('root');if(root&&root.querySelector('.boot-fallback'))root.innerHTML='<div class="boot-fallback"><strong>ZED STORE yüklənmədi</strong><p>JavaScript faylı açılmadı və ya brauzer xətası baş verdi.</p><button onclick="window.location.reload()">Yenidən yoxla</button></div>'},10000);
+window.addEventListener('error',function(event){if(event.target&&event.target.tagName==='SCRIPT'){var root=document.getElementById('root');if(root)root.innerHTML='<div class="boot-fallback"><strong>ZED STORE yüklənmə xətası</strong><p>Tətbiq faylı brauzerə çatmadı. Səhifəni yenilə.</p><button onclick="window.location.reload()">Yenidən yoxla</button></div>'}},true);
+</script>
+<script type="module" src="/src/main.jsx"></script>
+</body>
 </html>
