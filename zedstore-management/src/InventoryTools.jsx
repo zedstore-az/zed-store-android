@@ -180,10 +180,22 @@ export function StockPlanningPanel({products=[],sales=[],csv}){
  },[products,sales,query,scope]);
  const all=useMemo(()=>{
   const cutoff=Date.now()-30*86400000;
-  const sold=sales.filter(x=>{const d=new Date(x.sold_at||0).getTime();return Number.isFinite(d)&&d>=cutoff}).reduce((n,x)=>n+Math.max(0,Number(x.quantity||0)),0);
+  const soldByProduct=new Map();
+  let sold=0;
+  for(const sale of sales){
+   const stamp=new Date(sale.sold_at||0).getTime();
+   if(!Number.isFinite(stamp)||stamp<cutoff)continue;
+   const qty=Math.max(0,Number(sale.quantity||0));
+   sold+=qty;
+   if(sale.product_id&&qty>0)soldByProduct.set(String(sale.product_id),(soldByProduct.get(String(sale.product_id))||0)+qty);
+  }
   const out=products.filter(x=>Number(x.stock_qty||0)<=0).length;
   const low=products.filter(x=>Number(x.stock_qty||0)>0&&Number(x.stock_qty||0)<=Number(x.low_stock_threshold||0)).length;
-  const buy=products.reduce((n,p)=>{const stock=Math.max(0,Number(p.stock_qty||0)),threshold=Math.max(0,Number(p.low_stock_threshold||0));const sold30=sales.filter(x=>String(x.product_id)===String(p.id)&&new Date(x.sold_at||0).getTime()>=cutoff).reduce((v,x)=>v+Math.max(0,Number(x.quantity||0)),0);const daily=sold30/30;return n+(daily>0?Math.max(0,Math.ceil(daily*37-stock)):(stock<=threshold?Math.max(1,Math.ceil(threshold*2-stock)):0))},0);
+  const buy=products.reduce((n,p)=>{
+   const stock=Math.max(0,Number(p.stock_qty||0)),threshold=Math.max(0,Number(p.low_stock_threshold||0));
+   const daily=(soldByProduct.get(String(p.id))||0)/30;
+   return n+(daily>0?Math.max(0,Math.ceil(daily*37-stock)):(stock<=threshold?Math.max(1,Math.ceil(threshold*2-stock)):0));
+  },0);
   return {sold,out,low,buy};
  },[products,sales]);
  const moneyValue=n=>new Intl.NumberFormat('az-AZ',{style:'currency',currency:'AZN'}).format(Number(n||0));
