@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import './InventoryTools.css';
-import {ScanBarcode,Camera,CameraOff,PackageCheck,RotateCcw,ArrowLeftRight,AlertTriangle,CheckCircle2} from 'lucide-react';
+import {ScanBarcode,Camera,CameraOff,PackageCheck,RotateCcw,ArrowLeftRight,AlertTriangle,CheckCircle2,ArrowDownToLine,Search} from 'lucide-react';
 
 const money=n=>new Intl.NumberFormat('az-AZ',{style:'currency',currency:'AZN'}).format(Number(n||0));
 const dateValue=d=>{if(!d)return null;if(typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)){const [y,m,day]=d.split('-').map(Number);return new Date(y,m-1,day)}const x=new Date(d);return Number.isNaN(x.getTime())?null:x};
@@ -149,4 +149,50 @@ export function BarcodePrintButton({product,compact=false}){
   <input aria-label="Çap ediləcək etiket sayı" type="number" min="1" max="100" value={count} onChange={e=>setCount(e.target.value)} />
   <button type="button" className={compact?'outline':'outline'} onClick={printLabels}><ScanBarcode size={15}/> Barkod çap et</button>
  </div>
+}
+
+
+export function StockPlanningPanel({products=[],sales=[],csv}){
+ const [query,Q]=useState('');
+ const [scope,S]=useState('risk');
+ const rows=useMemo(()=>{
+  const cutoff=Date.now()-30*86400000;
+  const sold=new Map();
+  for(const sale of sales){
+   const stamp=new Date(sale.sold_at||0).getTime();
+   const qty=Math.max(0,Number(sale.quantity||0));
+   if(!sale.product_id||!Number.isFinite(stamp)||stamp<cutoff||qty<=0)continue;
+   sold.set(String(sale.product_id),(sold.get(String(sale.product_id))||0)+qty);
+  }
+  return products.map(p=>{
+   const stock=Math.max(0,Number(p.stock_qty||0));
+   const threshold=Math.max(0,Number(p.low_stock_threshold||0));
+   const sold30=sold.get(String(p.id))||0;
+   const daily=sold30/30;
+   const cover=daily>0?stock/daily:null;
+   const suggested=daily>0?Math.max(0,Math.ceil(daily*37-stock)):(stock<=threshold?Math.max(1,Math.ceil(threshold*2-stock)):0);
+   const status=stock<=0?'out':stock<=threshold?'low':cover!==null&&cover<=7?'critical':cover!==null&&cover<=14?'watch':'stable';
+   return {...p,stock,threshold,sold30,daily,cover,suggested,status};
+  }).filter(p=>p.status!=='stable'||p.suggested>0)
+   .filter(p=>[p.name,p.sku,p.barcode,p.category,p.brand].join(' ').toLocaleLowerCase('az-AZ').includes(query.trim().toLocaleLowerCase('az-AZ')))
+   .filter(p=>scope==='all'||(scope==='out'?p.status==='out':scope==='purchase'?p.suggested>0:p.status!=='stable'))
+   .sort((a,b)=>({out:0,low:1,critical:2,watch:3,stable:4}[a.status]-({out:0,low:1,critical:2,watch:3,stable:4}[b.status]))||b.sold30-a.sold30);
+ },[products,sales,query,scope]);
+ const all=useMemo(()=>{
+  const cutoff=Date.now()-30*86400000;
+  const sold=sales.filter(x=>{const d=new Date(x.sold_at||0).getTime();return Number.isFinite(d)&&d>=cutoff}).reduce((n,x)=>n+Math.max(0,Number(x.quantity||0)),0);
+  const out=products.filter(x=>Number(x.stock_qty||0)<=0).length;
+  const low=products.filter(x=>Number(x.stock_qty||0)>0&&Number(x.stock_qty||0)<=Number(x.low_stock_threshold||0)).length;
+  const buy=products.reduce((n,p)=>{const stock=Math.max(0,Number(p.stock_qty||0)),threshold=Math.max(0,Number(p.low_stock_threshold||0));const sold30=sales.filter(x=>String(x.product_id)===String(p.id)&&new Date(x.sold_at||0).getTime()>=cutoff).reduce((v,x)=>v+Math.max(0,Number(x.quantity||0)),0);const daily=sold30/30;return n+(daily>0?Math.max(0,Math.ceil(daily*37-stock)):(stock<=threshold?Math.max(1,Math.ceil(threshold*2-stock)):0))},0);
+  return {sold,out,low,buy};
+ },[products,sales]);
+ const moneyValue=n=>new Intl.NumberFormat('az-AZ',{style:'currency',currency:'AZN'}).format(Number(n||0));
+ const statusLabel={out:'Stok bitib',low:'Minimum hədd',critical:'7 günədək',watch:'14 günədək'};
+ return <section className="stock-planning">
+  <div className="stock-planning-head"><div><span className="stock-planning-kicker">ANBAR INTELLIGENCE</span><h3>Stok riski və alış planı</h3><p>Son 30 günün real satış tempinə əsaslanan təxmini stok örtüyü və sifariş miqdarı.</p></div><button type="button" className="outline" onClick={()=>csv(rows.map(p=>({Məhsul:p.name,SKU:p.sku,Barkod:p.barcode,Qalıq:p.stock,'Satış 30 gün':p.sold30,'Günlük orta':Number(p.daily.toFixed(2)),'Stok örtüyü gün':p.cover===null?'Satış yoxdur':Number(p.cover.toFixed(1)),Status:statusLabel[p.status]||'Normal','Tövsiyə alış':p.suggested,Maya:p.cost_price}),'zedstore-alis-plani')}><ArrowDownToLine size={15}/> Alış planını ixrac et</button></div>
+  <div className="stock-planning-metrics"><article><small>Son 30 gün satış</small><b>{all.sold} ədəd</b><span>Qaytarmalar nəzərə alınıb</span></article><article><small>Stok bitib</small><b className="is-danger">{all.out}</b><span>Məhsul çeşidi</span></article><article><small>Minimum hədd</small><b className="is-warning">{all.low}</b><span>Az qalan məhsul</span></article><article><small>Alış üçün tövsiyə</small><b>{all.buy} ədəd</b><span>37 günlük hədəf örtük</span></article></div>
+  <div className="stock-planning-controls"><div className="stock-planning-search"><Search size={17}/><input value={query} onChange={e=>Q(e.target.value)} placeholder="Məhsul, SKU və ya barkod axtar..."/>{query&&<button type="button" onClick={()=>Q('')} aria-label="Axtarışı təmizlə">×</button>}</div><div className="stock-planning-tabs"><button className={scope==='risk'?'active':''} onClick={()=>S('risk')}>Riskli stok</button><button className={scope==='purchase'?'active':''} onClick={()=>S('purchase')}>Alış tövsiyəsi</button><button className={scope==='out'?'active':''} onClick={()=>S('out')}>Stok bitib</button><button className={scope==='all'?'active':''} onClick={()=>S('all')}>Hamısı</button></div></div>
+  <div className="stock-planning-list">{rows.map(p=><article className="stock-planning-row" key={p.id}><div className="stock-planning-product">{(p.image_url||(p.image_urls||[])[0])?<img src={p.image_url||(p.image_urls||[])[0]} alt="" loading="lazy"/>:<span>▦</span>}<div><b>{p.name}</b><small>{p.sku||'SKU yoxdur'} · {p.category||'Kateqoriyasız'}</small></div></div><div className="stock-planning-cell"><small>Qalıq</small><b>{p.stock} ədəd</b></div><div className="stock-planning-cell"><small>30 gün satış</small><b>{p.sold30} ədəd</b></div><div className="stock-planning-cell"><small>Stok örtüyü</small><b>{p.cover===null?'Məlumat yoxdur':Math.floor(p.cover)+' gün'}</b></div><div className="stock-planning-cell"><small>Tövsiyə alış</small><b className={p.suggested?'stock-plan-buy':'stock-plan-none'}>{p.suggested?p.suggested+' ədəd':'Lazım deyil'}</b></div><span className={'stock-plan-status '+p.status}>{statusLabel[p.status]||'Normal'}</span></article>)}{!rows.length&&<p className="empty">Bu seçimə uyğun riskli məhsul tapılmadı.</p>}</div>
+  <p className="stock-planning-footnote">Hesablama qaydası: son 30 gündəki xalis satılmış miqdarın gündəlik ortası götürülür. Tövsiyə 30 günlük satış ehtiyatı və 7 günlük bufer üçündür. Satış tarixçəsi olmayan məhsullarda yalnız minimum stok həddi əsas götürülür. Bu, avtomatik alış deyil — qərar üçün tövsiyədir.</p>
+ </section>;
 }
