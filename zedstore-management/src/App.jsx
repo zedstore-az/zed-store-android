@@ -333,7 +333,7 @@ function App(){
  const [sett,SS]=useState({store_name:'ZED STORE',default_marketplace_commission_pct:8,default_logistics_fee:0,default_bank_fee:0});
  useEffect(()=>{
   const splashTimer=setTimeout(()=>SD(true),2400);
-  const sessionFallback=setTimeout(()=>{console.warn('ZED STORE: session restore timed out; showing sign-in screen.');R(true)},7000);
+  const sessionFallback=setTimeout(()=>{console.warn('ZED STORE: session restore timed out; showing sign-in screen.');R(true)},2200);
   let active=true;
   async function acceptSession(session){
    if(!active||recoveryFlowRef.current)return;
