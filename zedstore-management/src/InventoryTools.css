@@ -47,3 +47,43 @@
 .owner-mq-barcode-field{display:grid;gap:7px;font-size:11px;font-weight:700;color:#5b6b80}
 .owner-mq-barcode-row input{min-height:40px;border:1px solid #dce5ed;border-radius:9px;padding:10px 12px;background:#fff;color:#25354a}
 @media(max-width:600px){.barcode-edit-row,.owner-mq-barcode-row{align-items:stretch;flex-direction:column}.barcode-edit-row button,.owner-mq-barcode-row button{width:100%}.barcode-print-control{flex-wrap:wrap}.barcode-print-control button{flex:1}}
+
+
+/* Premium inventory risk and replenishment planning */
+.stock-planning{display:grid;gap:15px;margin:0 0 18px;padding:20px;border:1px solid #263b55;border-radius:18px;background:linear-gradient(145deg,#101d31 0%,#14283d 58%,#102b35 100%);color:#eaf2fb;box-shadow:0 14px 36px #07132620}
+.stock-planning-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.stock-planning-kicker{font-size:9px;letter-spacing:1.8px;font-weight:800;color:#57d7b6}
+.stock-planning-head h3{margin:5px 0 5px;color:#fff;font:800 18px Manrope,sans-serif}
+.stock-planning-head p{margin:0;color:#a8b9ca;font-size:11px;line-height:1.55}
+.stock-planning-head .outline{flex:none;background:#1c3148;border-color:#38516a;color:#dce9f6}
+.stock-planning-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.stock-planning-metrics article{display:grid;gap:6px;min-width:0;padding:13px;border:1px solid #2a4057;border-radius:12px;background:#ffffff08}
+.stock-planning-metrics small,.stock-planning-cell small{font-size:10px;color:#9db0c4}
+.stock-planning-metrics b{font:800 21px Manrope,sans-serif;color:#f4f8fd}
+.stock-planning-metrics b.is-danger{color:#ff8f91}.stock-planning-metrics b.is-warning{color:#f6c46d}
+.stock-planning-metrics span{font-size:9px;color:#91a6bb}
+.stock-planning-controls{display:grid;gap:10px}
+.stock-planning-search{display:flex;align-items:center;gap:9px;padding:0 12px;min-height:42px;border:1px solid #30475e;border-radius:10px;background:#0b1929;color:#91a8bd}
+.stock-planning-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#f3f7fc;font-size:12px}
+.stock-planning-search input::placeholder{color:#74899f}
+.stock-planning-search button{border:0;background:transparent;color:#c8d7e5;font-size:20px}
+.stock-planning-tabs{display:flex;gap:7px;flex-wrap:wrap}
+.stock-planning-tabs button{padding:8px 11px;border:1px solid #30475e;border-radius:8px;background:#14283d;color:#aebfd0;font-size:10px;font-weight:700}
+.stock-planning-tabs button.active{border-color:#36b99a;background:#153f43;color:#77e3c4}
+.stock-planning-list{display:grid;gap:7px}
+.stock-planning-row{display:grid;grid-template-columns:minmax(190px,1.7fr) repeat(4,minmax(75px,.7fr)) auto;align-items:center;gap:12px;padding:10px 11px;border:1px solid #2a4056;border-radius:11px;background:#ffffff07}
+.stock-planning-product{display:flex;align-items:center;gap:10px;min-width:0}
+.stock-planning-product img,.stock-planning-product>span{width:40px;height:40px;flex:none;object-fit:contain;border-radius:8px;background:#23374c;color:#8da7bc;display:grid;place-items:center}
+.stock-planning-product>div{display:grid;gap:4px;min-width:0}
+.stock-planning-product b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#f0f5fa}
+.stock-planning-product small{font-size:9px;color:#8fa5b9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stock-planning-cell{display:grid;gap:5px;min-width:0}
+.stock-planning-cell b{font-size:11px;color:#e4edf6;white-space:nowrap}
+.stock-planning-cell .stock-plan-buy{color:#65dfb8}.stock-planning-cell .stock-plan-none{color:#93a6b8;font-size:10px}
+.stock-plan-status{padding:5px 7px;border-radius:7px;font-size:9px;font-weight:800;white-space:nowrap;background:#26384a;color:#b8c7d5}
+.stock-plan-status.out,.stock-plan-status.low{background:#542d38;color:#ffadb1}
+.stock-plan-status.critical{background:#563d26;color:#ffd18a}
+.stock-plan-status.watch{background:#263e52;color:#9fd3f4}
+.stock-planning-footnote{margin:0;color:#8ea4b8;font-size:9px;line-height:1.6}
+@media(max-width:900px){.stock-planning-row{grid-template-columns:minmax(170px,1.5fr) repeat(2,minmax(75px,.7fr));}.stock-planning-row .stock-plan-status{justify-self:start}.stock-planning-cell:nth-of-type(4),.stock-planning-cell:nth-of-type(5){display:none}}
+@media(max-width:600px){.stock-planning{padding:13px;border-radius:14px}.stock-planning-head{display:grid}.stock-planning-head .outline{width:100%;justify-content:center}.stock-planning-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.stock-planning-metrics article{padding:10px}.stock-planning-metrics b{font-size:18px}.stock-planning-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.stock-planning-tabs button{min-height:36px}.stock-planning-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}.stock-planning-cell{display:none}.stock-planning-row .stock-planning-product{grid-column:1}.stock-planning-row .stock-plan-status{grid-column:2;grid-row:1}.stock-planning-product img,.stock-planning-product>span{width:36px;height:36px}}
