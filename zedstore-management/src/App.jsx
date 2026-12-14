@@ -331,7 +331,38 @@ function App(){
  const [o,SO]=useState({customer_name:'',customer_phone:'',product_id:'',quantity:1,delivery_address:'',source:'Birmarket',payment:'card',months:3});const [orderProductSearch,OPS]=useState('');const [orderItems,SOI]=useState([]);
  const [c,SC]=useState({cost:'',price:'',category:'',payment:'card',months:3,weight:'',length:'',width:'',height:'',qty:1});
  const [sett,SS]=useState({store_name:'ZED STORE',default_marketplace_commission_pct:8,default_logistics_fee:0,default_bank_fee:0});
- useEffect(()=>{const timer=setTimeout(()=>SD(true),2400);let active=true;async function acceptSession(session){if(!active||recoveryFlowRef.current)return;if(!session?.user){U(null);setIsAdmin(false);return}const access=await sb.from('admin_access').select('user_id').eq('user_id',session.user.id).maybeSingle();if(!active)return;if(access.data){setIsAdmin(true);U(session.user);return}const registration=await sb.from('store_registrations').select('status').eq('user_id',session.user.id).maybeSingle();if(!active)return;if(registration.error||registration.data?.status!=='approved'){await sb.auth.signOut({scope:'local'});U(null);setIsAdmin(false);return}setIsAdmin(false);if(tab==='users'||tab==='birmarket')T('home');U(session.user)}sb.auth.getSession().then(x=>{acceptSession(x.data.session);R(true)});const {data:{subscription}}=sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){U(null);setIsAdmin(false);return}if(event==='PASSWORD_RECOVERY'){recoveryFlowRef.current=true;SetRecoveryRequested(true);return}if(session)setTimeout(()=>acceptSession(session),0)});return()=>{active=false;clearTimeout(timer);subscription.unsubscribe()}},[]);
+ useEffect(()=>{
+  const splashTimer=setTimeout(()=>SD(true),2400);
+  const sessionFallback=setTimeout(()=>{console.warn('ZED STORE: session restore timed out; showing sign-in screen.');R(true)},7000);
+  let active=true;
+  async function acceptSession(session){
+   if(!active||recoveryFlowRef.current)return;
+   if(!session?.user){U(null);setIsAdmin(false);return}
+   try{
+    const access=await sb.from('admin_access').select('user_id').eq('user_id',session.user.id).maybeSingle();
+    if(!active)return;
+    if(access.data){setIsAdmin(true);U(session.user);return}
+    const registration=await sb.from('store_registrations').select('status').eq('user_id',session.user.id).maybeSingle();
+    if(!active)return;
+    if(registration.error||registration.data?.status!=='approved'){
+     await sb.auth.signOut({scope:'local'});U(null);setIsAdmin(false);return;
+    }
+    setIsAdmin(false);
+    if(tab==='users'||tab==='birmarket')T('home');
+    U(session.user);
+   }catch(error){console.error('ZED STORE: account access check failed:',error);if(active){U(null);setIsAdmin(false)}}
+  }
+  sb.auth.getSession()
+   .then(result=>{if(active)void acceptSession(result?.data?.session||null)})
+   .catch(error=>{console.error('ZED STORE: session restore failed:',error);if(active){U(null);setIsAdmin(false)}})
+   .finally(()=>{if(active){R(true);clearTimeout(sessionFallback)}});
+  const {data:{subscription}}=sb.auth.onAuthStateChange((event,session)=>{
+   if(event==='SIGNED_OUT'){U(null);setIsAdmin(false);return}
+   if(event==='PASSWORD_RECOVERY'){recoveryFlowRef.current=true;SetRecoveryRequested(true);return}
+   if(session)setTimeout(()=>acceptSession(session),0);
+  });
+  return()=>{active=false;clearTimeout(splashTimer);clearTimeout(sessionFallback);subscription.unsubscribe()};
+ },[]);
  const overlayHistory=useRef({modal:'',category:null});
  const handlingOverlayPop=useRef(false);
  useEffect(()=>{
