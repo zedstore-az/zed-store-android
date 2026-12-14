@@ -173,9 +173,9 @@ export function StockPlanningPanel({products=[],sales=[],csv}){
    const suggested=daily>0?Math.max(0,Math.ceil(daily*37-stock)):(stock<=threshold?Math.max(1,Math.ceil(threshold*2-stock)):0);
    const status=stock<=0?'out':stock<=threshold?'low':cover!==null&&cover<=7?'critical':cover!==null&&cover<=14?'watch':'stable';
    return {...p,stock,threshold,sold30,daily,cover,suggested,status};
-  }).filter(p=>p.status!=='stable'||p.suggested>0)
+  }).filter(p=>scope==='all'||p.status!=='stable'||p.suggested>0)
    .filter(p=>[p.name,p.sku,p.barcode,p.category,p.brand].join(' ').toLocaleLowerCase('az-AZ').includes(query.trim().toLocaleLowerCase('az-AZ')))
-   .filter(p=>scope==='all'||(scope==='out'?p.status==='out':scope==='purchase'?p.suggested>0:p.status!=='stable'))
+   .filter(p=>scope==='all'||(scope==='out'?p.status==='out':scope==='purchase'?p.suggested>0:(p.status!=='stable'||p.suggested>0)))
    .sort((a,b)=>({out:0,low:1,critical:2,watch:3,stable:4}[a.status]-({out:0,low:1,critical:2,watch:3,stable:4}[b.status]))||b.sold30-a.sold30);
  },[products,sales,query,scope]);
  const all=useMemo(()=>{
