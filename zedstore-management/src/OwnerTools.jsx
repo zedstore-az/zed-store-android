@@ -45,11 +45,11 @@ export function DashboardPanel({products=[],sales=[],financeEntries=[],orders=[]
   <div className="owner-welcome"><div><span className="owner-kicker">ZED STORE · İDARƏETMƏ</span><h2>Biznesinizin vəziyyəti bir baxışda</h2><p>Satış, sifariş və anbar göstəricilərinə ümumi nəzarət.</p></div><button className="owner-refresh" onClick={load}><RefreshCw size={16}/> Yenilə</button></div>
   <div className="owner-metrics">
    <article className="owner-metric metric-blue"><i className="owner-metric-icon"><ShoppingCart size={23}/></i><span>Bu günün satışları</span><b>{money(todayTurnover)}</b><small>{todayOrders.length} yeni sifariş</small></article>
+   <article className="owner-metric metric-violet"><i className="owner-metric-icon"><ClipboardList size={23}/></i><span>Aktiv sifarişlər</span><b>{active.length}</b><small>Hazırlanma və çatdırılma mərhələsində</small></article>
    <article className="owner-metric metric-indigo"><i className="owner-metric-icon"><ChartNoAxesCombined size={23}/></i><span>Bu ayın xalis dövriyyəsi</span><b>{money(monthTurnover)}</b><small className={change>=0?"positive":"negative"}>{change>=0?"↑":"↓"} {Math.abs(change).toFixed(1)}% · ötən ayla müqayisə</small></article>
    <article className="owner-metric metric-green"><i className="owner-metric-icon"><Wallet size={23}/></i><span>Ümumi mənfəət</span><b>{money(profit)}</b><small>Ödənişi təsdiqlənmiş satışlardan</small></article>
    <article className="owner-metric metric-red"><i className="owner-metric-icon"><Package size={23}/></i><span>Anbarın maya dəyəri</span><b>{money(stockValue)}</b><small>{products.length} məhsul çeşidi</small></article>
    <article className="owner-metric metric-gold"><i className="owner-metric-icon"><Boxes size={23}/></i><span>Anbarın satış dəyəri</span><b>{money(stockSale)}</b><small>Stokdakı məhsulların xalis satış dəyəri</small></article>
-   <article className="owner-metric metric-violet"><i className="owner-metric-icon"><ClipboardList size={23}/></i><span>Aktiv sifarişlər</span><b>{active.length}</b><small>Hazırlanma və çatdırılma mərhələsində</small></article>
    <article className="owner-metric metric-pending"><i className="owner-metric-icon"><Clock3 size={23}/></i><span>Gözləmədə</span><b>{money(pendingPayout)}</b><small>{pendingPayoutOrders.length} təhvil verilmiş sifariş · ödəniş təsdiqi gözlənilir</small></article>
   </div>
   <div className="owner-dashboard-grid">
