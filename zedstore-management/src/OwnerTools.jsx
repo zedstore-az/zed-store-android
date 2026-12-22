@@ -17,14 +17,15 @@ export function DashboardPanel({products=[],sales=[],financeEntries=[],orders=[]
  useEffect(()=>{const timer=setInterval(()=>{if(document.visibilityState==="visible")load()},10000);return()=>clearInterval(timer)},[]);
  const todayKey=dateKey(new Date()),currentMonth=monthKey(new Date()),previousMonth=monthKey(new Date(new Date().getFullYear(),new Date().getMonth()-1,1));
  const paidIds=new Set(orders.filter(x=>x.delivery_status==="delivered"&&x.payment_status==="paid"&&x.paid_at).map(x=>x.id));
- const paidSales=sales.filter(x=>x.paid_at&&paidIds.has(x.order_id)),currentSales=paidSales.filter(x=>monthKey(x.paid_at)===currentMonth),previousSales=paidSales.filter(x=>monthKey(x.paid_at)===previousMonth);
+ // Match the Sales Register: confirmed delivered orders plus confirmed cash sales.
+ const paidSales=sales.filter(x=>x.paid_at&&(x.sale_channel==="cash"||paidIds.has(x.order_id))),currentSales=paidSales.filter(x=>monthKey(x.paid_at)===currentMonth),previousSales=paidSales.filter(x=>monthKey(x.paid_at)===previousMonth);
  const turnover=list=>list.reduce((n,x)=>n+Number(x.transferred_amount||0)*Number(x.quantity||0),0);
  const cancelledIds=new Set(cancellations.map(x=>String(x.order_id||"")));
  const todayOrders=orders.filter(x=>!["cancelled","canceled"].includes(String(x.delivery_status||"").toLowerCase())&&!x.cancelled_at&&!cancelledIds.has(String(x.id))&&dateKey(x.ordered_at||x.created_at)===todayKey);
  const todayTurnover=todayOrders.reduce((n,x)=>n+(x.order_items||[]).reduce((v,i)=>v+Number(i.transferred_amount||0)*Number(i.quantity||0),0),0);
  const monthTurnover=turnover(currentSales),prevTurnover=turnover(previousSales),change=prevTurnover?(monthTurnover-prevTurnover)/prevTurnover*100:(monthTurnover?100:0);
- const expenses=financeEntries.filter(x=>x.entry_type==="expense"&&x.status==="paid"&&x.source_type!=="purchase"&&monthKey(x.paid_at||x.created_at)===currentMonth).reduce((n,x)=>n+Number(x.amount||0),0);
- const profit=currentSales.reduce((n,x)=>n+Number(x.net_profit||0),0)-expenses;
+ // Keep gross sales profit consistent with the Sales Register; operating expenses are separate from product profit.
+ const profit=currentSales.reduce((n,x)=>n+Number(x.net_profit||0),0);
  const stockValue=products.reduce((n,x)=>n+Number(x.cost_price||0)*Number(x.stock_qty||0),0),stockSale=products.reduce((n,x)=>n+Number(x.sale_price||0)*Number(x.stock_qty||0),0);
  const chart=useMemo(()=>Array.from({length:Number(period)},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(Number(period)-1-i));const key=dateKey(d);return {key,label:String(d.getDate()).padStart(2,"0")+"."+String(d.getMonth()+1).padStart(2,"0"),count:orders.filter(x=>dateKey(x.ordered_at||x.created_at)===key&&!["cancelled","canceled"].includes(String(x.delivery_status||"").toLowerCase())).length}}),[orders,period]);
  const maxChart=Math.max(1,...chart.map(x=>x.count)),selectedOrders=orders.filter(x=>dateKey(x.ordered_at||x.created_at)===selectedDay);
