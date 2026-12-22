@@ -22,7 +22,9 @@ export function DashboardPanel({products=[],sales=[],financeEntries=[],orders=[]
  const turnover=list=>list.reduce((n,x)=>n+Number(x.transferred_amount||0)*Number(x.quantity||0),0);
  const cancelledIds=new Set(cancellations.map(x=>String(x.order_id||"")));
  const todayOrders=orders.filter(x=>!["cancelled","canceled"].includes(String(x.delivery_status||"").toLowerCase())&&!x.cancelled_at&&!cancelledIds.has(String(x.id))&&dateKey(x.ordered_at||x.created_at)===todayKey);
- const todayTurnover=todayOrders.reduce((n,x)=>n+(x.order_items||[]).reduce((v,i)=>v+Number(i.transferred_amount||0)*Number(i.quantity||0),0),0);
+ // Today sales count only paid sales, using the same rules and payout amount as the Sales Register.
+ const todaySales=paidSales.filter(x=>dateKey(x.paid_at)===todayKey);
+ const todayTurnover=turnover(todaySales);
  const monthTurnover=turnover(currentSales),prevTurnover=turnover(previousSales),change=prevTurnover?(monthTurnover-prevTurnover)/prevTurnover*100:(monthTurnover?100:0);
  // Keep gross sales profit consistent with the Sales Register; operating expenses are separate from product profit.
  const profit=currentSales.reduce((n,x)=>n+Number(x.net_profit||0),0);
