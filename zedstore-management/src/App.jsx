@@ -655,9 +655,11 @@ function App(){
   const items=orderEditTarget.order_items||[];
   if(!items.length)throw new Error('Sifarişdə məhsul tapılmadı');
   const itemUpdates=items.map(item=>{
-   const bankFee=Math.round((Number(item.birmarket_price||0)*rate/100+Number.EPSILON)*100)/100;
-   const payout=Math.round((Number(item.birmarket_price||0)-Number(item.marketplace_commission||0)-Number(item.logistics_fee||0)-bankFee+Number.EPSILON)*100)/100;
-   return {id:item.id,bank_fee:bankFee,transferred_amount:Math.max(0,payout)};
+   const qty=Math.max(1,Number(item.quantity||1));
+   const total=Number(item.birmarket_price||0)*qty;
+   const bankTotal=Math.round((total*rate/100+Number.EPSILON)*100)/100;
+   const payoutTotal=Math.round((total-(Number(item.marketplace_commission||0)+Number(item.logistics_fee||0))*qty-bankTotal+Number.EPSILON)*100)/100;
+   return {id:item.id,bank_fee:bankTotal/qty,transferred_amount:Math.max(0,payoutTotal/qty)};
   });
   const r=await sb.rpc('save_order_payment_details',{p_order_id:orderEditTarget.id,p_order_number:cleanOrderNumber(orderEditNumber),p_payment_method:orderEditPayment,p_installment_months:months,p_item_updates:itemUpdates});
   if(r.error)throw r.error;
@@ -717,9 +719,11 @@ function App(){
    const items=linkedOrder.order_items||[];
    if(!items.length)throw new Error('Sifarişdə məhsul tapılmadı.');
    const itemUpdates=items.map(item=>{
-    const itemBank=Math.round((Number(item.birmarket_price||0)*rate/100+Number.EPSILON)*100)/100;
-    const itemPayout=Math.round((Number(item.birmarket_price||0)-Number(item.marketplace_commission||0)-Number(item.logistics_fee||0)-itemBank+Number.EPSILON)*100)/100;
-    return {id:item.id,bank_fee:itemBank,transferred_amount:Math.max(0,itemPayout)};
+    const itemQty=Math.max(1,Number(item.quantity||1));
+    const itemTotal=Number(item.birmarket_price||0)*itemQty;
+    const itemBankTotal=Math.round((itemTotal*rate/100+Number.EPSILON)*100)/100;
+    const itemPayoutTotal=Math.round((itemTotal-(Number(item.marketplace_commission||0)+Number(item.logistics_fee||0))*itemQty-itemBankTotal+Number.EPSILON)*100)/100;
+    return {id:item.id,bank_fee:itemBankTotal/itemQty,transferred_amount:Math.max(0,itemPayoutTotal/itemQty)};
    });
    const rpc=await sb.rpc('save_order_payment_details',{p_order_id:linkedOrder.id,p_order_number:linkedOrder.order_number||null,p_payment_method:method,p_installment_months:months,p_item_updates:itemUpdates});
    if(rpc.error)throw rpc.error;
