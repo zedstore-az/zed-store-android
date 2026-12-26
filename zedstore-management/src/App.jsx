@@ -655,8 +655,6 @@ function App(){
   const items=orderEditTarget.order_items||[];
   if(!items.length)throw new Error('Sifarişdə məhsul tapılmadı');
   const itemUpdates=items.map(item=>{
-   const total=Number(item.birmarket_price||0)*Number(item.quantity||1);
-   const qty=Math.max(1,Number(item.quantity||1));
    const bankFee=Math.round((Number(item.birmarket_price||0)*rate/100+Number.EPSILON)*100)/100;
    const payout=Math.round((Number(item.birmarket_price||0)-Number(item.marketplace_commission||0)-Number(item.logistics_fee||0)-bankFee+Number.EPSILON)*100)/100;
    return {id:item.id,bank_fee:bankFee,transferred_amount:Math.max(0,payout)};
@@ -719,14 +717,16 @@ function App(){
    const items=linkedOrder.order_items||[];
    if(!items.length)throw new Error('Sifarişdə məhsul tapılmadı.');
    const itemUpdates=items.map(item=>{
-    const total=Number(item.birmarket_price||0)*Number(item.quantity||1);
-    const qty=Math.max(1,Number(item.quantity||1));
     const itemBank=Math.round((Number(item.birmarket_price||0)*rate/100+Number.EPSILON)*100)/100;
     const itemPayout=Math.round((Number(item.birmarket_price||0)-Number(item.marketplace_commission||0)-Number(item.logistics_fee||0)-itemBank+Number.EPSILON)*100)/100;
     return {id:item.id,bank_fee:itemBank,transferred_amount:Math.max(0,itemPayout)};
    });
    const rpc=await sb.rpc('save_order_payment_details',{p_order_id:linkedOrder.id,p_order_number:linkedOrder.order_number||null,p_payment_method:method,p_installment_months:months,p_item_updates:itemUpdates});
    if(rpc.error)throw rpc.error;
+   if(saleEditTarget.order_item_id){
+    const itemFees=await sb.from('order_items').update({marketplace_commission:commissionPerUnit,logistics_fee:logisticsPerUnit}).eq('id',saleEditTarget.order_item_id).eq('order_id',linkedOrder.id);
+    if(itemFees.error)throw itemFees.error;
+   }
    const result=await sb.from('sales').update({product_name:String(saleEditForm.product_name).trim(),quantity:qty,unit_cost:cost,customer_sale_price:salePrice,birmarket_sale_price:marketPrice,marketplace_commission:commissionPerUnit,logistics_fee:logisticsPerUnit,bank_fee:bank,transferred_amount:transferred}).eq('id',saleEditTarget.id).eq('paid_at',saleEditTarget.paid_at).select('id').single();
    if(result.error)throw result.error;
    say('Ödəniş üsulu, bank faizi və satış məlumatları yeniləndi.');
