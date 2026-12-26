@@ -1837,10 +1837,10 @@ button.primary,.primary{min-height:42px}
 @media(max-width:520px){.cancel-order-more summary{align-items:flex-start;flex-direction:column}.cancel-order-more summary:after{position:absolute;right:27px}.cancel-order-more-grid{gap:7px}.cancel-order-more-grid>div{padding:8px}.cancel-order-more-grid b{font-size:11px}}
 
 
-/* Sifariş statusları — yuxarıda sürüşdürülən seçim nişanları */
-.order-status-tabs{display:flex;align-items:center;gap:9px;width:100%;overflow-x:auto;padding:2px 0 8px;margin:0 0 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+/* Sifariş statusları — kompakt desktop düzülüşü, mobil ölçülər ayrıca saxlanılır */
+.order-status-tabs{display:flex;align-items:center;gap:6px;width:100%;min-width:0;overflow-x:hidden;flex-wrap:nowrap;padding:2px 0 8px;margin:0 0 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .order-status-tabs::-webkit-scrollbar{display:none}
-.order-status-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none;min-height:48px;padding:9px 18px;border:1px solid #e0e5f0;border-radius:17px;background:#edf0f8;color:#4b5873;font-size:15px;font-weight:750;white-space:nowrap;cursor:pointer;transition:background .16s,border-color .16s,color .16s}
+.order-status-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:1 1 auto;min-width:0;min-height:38px;padding:7px 9px;border:1px solid #e0e5f0;border-radius:12px;background:#edf0f8;color:#4b5873;font-size:12px;font-weight:750;white-space:nowrap;cursor:pointer;transition:background .16s,border-color .16s,color .16s}
 .order-status-tabs button span{font-weight:650;opacity:.8;font-variant-numeric:tabular-nums}
 .order-status-tabs button.active{border-color:#dedbff;background:#e9e7ff;color:#7462d5}
 :root[data-theme="dark"] .order-status-tabs button{border-color:#34445a;background:#202b3b;color:#bdcce0}
