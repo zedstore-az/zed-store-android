@@ -78,6 +78,41 @@ function calculateOrderCosts(product,quantity,payment='card',months=3){
  return {ready:true,category,rate:Number(category.rate),total,commission,logistics,bankRate,bank,payout,parcelName:['Paket','Standart','KQT','KQT+'][cls]};
 }
 
+function applySingleParcelTariff(lines){
+ const valid=lines.filter(line=>line?.costs?.ready);
+ if(!valid.length)return lines;
+ const total=valid.reduce((n,line)=>n+Number(line.costs.total||0),0);
+ let weight=0,volume=0,maxSide=0,hasVolume=false;
+ for(const line of valid){
+  const qty=Math.max(1,Number(line.quantity)||1),product=line.product||{};
+  weight+=Math.max(0,Number(product.weight_kg)||0)*qty;
+  const dm=String(product.notes||'').match(/(?:ölçülər|olculer|dimensions)\s*[:\-]?\s*(\d+(?:[.,]\d+)?)\s*(?:x|×|\*)\s*(\d+(?:[.,]\d+)?)\s*(?:x|×|\*)\s*(\d+(?:[.,]\d+)?)/i);
+  if(dm){
+   const dims=dm.slice(1).map(v=>Number(v.replace(',','.')));
+   if(dims.every(v=>Number.isFinite(v)&&v>0)){
+    volume+=dims[0]*dims[1]*dims[2]/1000000*qty;
+    maxSide=Math.max(maxSide,...dims.map(v=>v/100));
+    hasVolume=true;
+   }
+  }
+ }
+ let cls=0;
+ if(weight>60||(hasVolume&&volume>0.46))cls=3;
+ else if(weight>30||(hasVolume&&volume>0.12)||maxSide>1.2)cls=2;
+ else if(weight>1||(hasVolume&&volume>0.0038)||maxSide>0.35)cls=1;
+ const parcelNames=['Paket','Standart','KQT','KQT+'];
+ const logistics=total<10?0:([[1,2],[2,5],[7,11],[12,15]][cls][total>=50?1:0]);
+ let allocated=0;
+ const last=valid[valid.length-1];
+ return lines.map(line=>{
+  if(!line?.costs?.ready)return line;
+  const share=line===last?logistics-allocated:(total>0?Math.round((logistics*Number(line.costs.total||0)/total+Number.EPSILON)*100)/100:0);
+  allocated+=share;
+  const previous=Number(line.costs.logistics||0);
+  return {...line,costs:{...line.costs,logistics:share,parcelName:parcelNames[cls],payout:Math.round((Number(line.costs.payout||0)+previous-share+Number.EPSILON)*100)/100}};
+ });
+}
+
 const dateValue=d=>{if(!d)return null;if(typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)){const [y,m,day]=d.split('-').map(Number);return new Date(y,m-1,day)}const x=new Date(d);return Number.isNaN(x.getTime())?null:x};
 const formatDate=d=>{const x=dateValue(d);if(!x)return '—';return String(x.getDate()).padStart(2,'0')+'.'+String(x.getMonth()+1).padStart(2,'0')+'.'+x.getFullYear()};
 const dt=d=>{const x=dateValue(d);if(!x)return '—';return formatDate(x)+', '+String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')};
@@ -593,7 +628,7 @@ function App(){
   e.preventDefault();
   selectScannedOrderProduct(e.currentTarget.value);
  }
- const chosen=products.find(x=>x.id===o.product_id),orderCosts=chosen?calculateOrderCosts(chosen,o.quantity,o.payment,o.months):{ready:false},selectedOrderLines=orderItems.map(line=>{const product=products.find(x=>x.id===line.product_id);return product?{...line,product,costs:calculateOrderCosts(product,line.quantity,o.payment,o.months)}:null}).filter(Boolean),orderProductMatches=products.filter(x=>+x.stock_qty>0&&(x.name+' '+(x.sku||'')+' '+(x.barcode||'')+' '+(x.category||'')).toLocaleLowerCase('az').includes(orderProductSearch.toLocaleLowerCase('az')));
+ const chosen=products.find(x=>x.id===o.product_id),orderCosts=chosen?calculateOrderCosts(chosen,o.quantity,o.payment,o.months):{ready:false},selectedOrderLines=applySingleParcelTariff(orderItems.map(line=>{const product=products.find(x=>x.id===line.product_id);return product?{...line,product,costs:calculateOrderCosts(product,line.quantity,o.payment,o.months)}:null}).filter(Boolean)),orderProductMatches=products.filter(x=>+x.stock_qty>0&&(x.name+' '+(x.sku||'')+' '+(x.barcode||'')+' '+(x.category||'')).toLocaleLowerCase('az').includes(orderProductSearch.toLocaleLowerCase('az')));
  async function saveOrderAddress(order,address){
   const items=order?.order_items||[];
   if(!items.length)return;
