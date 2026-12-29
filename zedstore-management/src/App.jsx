@@ -33,11 +33,15 @@ function calculateProductPayout(product={}){
  if(weight>60||(volume!==null&&volume>0.46))cls=3;
  else if(weight>30||(volume!==null&&volume>0.12)||(side!==null&&side>1.2))cls=2;
  else if(weight>1||(volume!==null&&volume>0.0038)||(side!==null&&side>0.35))cls=1;
- const logistics=price<10?0:([[1,2],[2,5],[7,11],[12,15]][cls][price>=50?1:0]);
+ const logistics=price<10?0:([[1,5],[2,5],[7,11],[12,15]][cls][price>=50?1:0]);
  const categoryFee=price*Number(category.rate)/100;
+ const commissionBase=Math.round((categoryFee/1.18+Number.EPSILON)*100)/100;
+ const commissionVat=Math.round((categoryFee-commissionBase+Number.EPSILON)*100)/100;
+ const logisticsBase=Math.round((logistics/1.18+Number.EPSILON)*100)/100;
+ const logisticsVat=Math.round((logistics-logisticsBase+Number.EPSILON)*100)/100;
  const bankFee=price*1.5/100;
  const payout=Math.round((price-categoryFee-bankFee-logistics+Number.EPSILON)*100)/100;
- return {ready:true,rate:Number(category.rate),categoryFee,bankFee,logistics,parcelName:['Paket','Standart','KQT','KQT+'][cls],payout,price};
+ return {ready:true,rate:Number(category.rate),categoryFee,commissionBase,commissionVat,bankFee,logistics,logisticsBase,logisticsVat,parcelName:['Paket','Standart','KQT','KQT+'][cls],payout,price};
 }
 
 const ORDER_BANK_RATES={card:1.5,credit:1.5,installment:{3:1.5,6:4,9:5,12:6,18:8.2,24:10.2}};
@@ -71,12 +75,16 @@ function calculateOrderCosts(product,quantity,payment='card',months=3){
  if(weight>60||(volume!==null&&volume*qty>0.46))cls=3;
  else if(weight>30||(volume!==null&&volume*qty>0.12)||(side!==null&&side>1.2))cls=2;
  else if(weight>1||(volume!==null&&volume*qty>0.0038)||(side!==null&&side>0.35))cls=1;
- const logistics=total<10?0:([[1,2],[2,5],[7,11],[12,15]][cls][total>=50?1:0]);
+ const logistics=total<10?0:([[1,5],[2,5],[7,11],[12,15]][cls][total>=50?1:0]);
  const bankRate=payment==='installment'?(ORDER_BANK_RATES.installment[Number(months)]||1.5):(ORDER_BANK_RATES[payment]||1.5);
  const commission=Math.round((total*Number(category.rate)/100+Number.EPSILON)*100)/100;
+ const commissionBase=Math.round((commission/1.18+Number.EPSILON)*100)/100;
+ const commissionVat=Math.round((commission-commissionBase+Number.EPSILON)*100)/100;
+ const logisticsBase=Math.round((logistics/1.18+Number.EPSILON)*100)/100;
+ const logisticsVat=Math.round((logistics-logisticsBase+Number.EPSILON)*100)/100;
  const bank=Math.round((total*bankRate/100+Number.EPSILON)*100)/100;
  const payout=Math.round((total-commission-bank-logistics+Number.EPSILON)*100)/100;
- return {ready:true,category,rate:Number(category.rate),total,commission,logistics,bankRate,bank,payout,parcelName:['Paket','Standart','KQT','KQT+'][cls]};
+ return {ready:true,category,rate:Number(category.rate),total,commission,commissionBase,commissionVat,logistics,logisticsBase,logisticsVat,bankRate,bank,payout,parcelName:['Paket','Standart','KQT','KQT+'][cls]};
 }
 
 function applySingleParcelTariff(lines){
@@ -102,7 +110,7 @@ function applySingleParcelTariff(lines){
  else if(weight>30||(hasVolume&&volume>0.12)||maxSide>1.2)cls=2;
  else if(weight>1||(hasVolume&&volume>0.0038)||maxSide>0.35)cls=1;
  const parcelNames=['Paket','Standart','KQT','KQT+'];
- const logistics=total<10?0:([[1,2],[2,5],[7,11],[12,15]][cls][total>=50?1:0]);
+ const logistics=total<10?0:([[1,5],[2,5],[7,11],[12,15]][cls][total>=50?1:0]);
  let allocated=0;
  const last=valid[valid.length-1];
  return lines.map(line=>{
