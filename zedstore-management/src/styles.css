@@ -2434,3 +2434,11 @@ button.primary,.primary{min-height:42px}
 :root[data-theme="light"] .cancel-view-tabs>button b{background:#dce8f6;border-color:#cfdeef;color:#345577}
 :root[data-theme="light"] .cancel-view-tabs>button.active b{background:#073b8d70;border-color:#ffffff38;color:#fff}
 @media(max-width:560px){.cancel-view-tabs{grid-template-columns:1fr 1.12fr;gap:8px;margin:14px 0 16px}.cancel-view-tabs>button{min-height:56px;gap:7px;padding:10px 9px;border-radius:14px;font-size:11px}.cancel-view-tabs>button b{min-width:28px;height:28px;padding:0 7px;border-radius:9px;font-size:11px}}
+
+
+/* Compact return tabs: keep count badges on one line */
+.cancel-view-tabs{gap:9px!important;margin:14px 0 16px!important}
+.cancel-view-tabs>button{min-height:54px!important;padding:9px 12px!important;gap:8px!important;border-radius:14px!important;font-size:12px!important;line-height:1.2!important}
+.cancel-view-tabs>button span{flex:1 1 auto;min-width:0;text-align:center;line-height:1.2;overflow-wrap:normal}
+.cancel-view-tabs>button b{display:flex!important;align-items:center;justify-content:center;flex:0 0 40px!important;width:40px!important;min-width:40px!important;height:32px!important;box-sizing:border-box;white-space:nowrap!important;word-break:keep-all!important;overflow-wrap:normal!important;padding:0 5px!important;border-radius:10px!important;font-size:13px!important;line-height:1!important;font-variant-numeric:tabular-nums}
+@media(max-width:560px){.cancel-view-tabs{grid-template-columns:1fr 1.12fr!important;gap:8px!important}.cancel-view-tabs>button{min-height:52px!important;padding:8px 9px!important;gap:6px!important;font-size:11.5px!important}.cancel-view-tabs>button b{flex-basis:38px!important;width:38px!important;min-width:38px!important;height:30px!important;font-size:12px!important;padding:0 4px!important}}
